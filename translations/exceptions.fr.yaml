@@ -20,6 +20,7 @@
 'Category title must be at least %min% characters long.': 'Le titre de la catégorie doit contenir au moins %min% caractères.'
 'Category title must be at most %max% characters long.': 'Le titre de la catégorie doit contenir au plus %max% caractères.'
 'Currency cannot be empty.': 'La devise ne peut pas être vide.'
+'Currency must be a three-letter code.': 'La devise doit être un code de trois lettres.'
 'Current category not found.': 'Catégorie actuelle introuvable.'
 'Customer already exists for this user account.': 'Un client existe déjà pour ce compte.'
 'Customer has no user account linked.': 'Aucun compte n''est lié à ce client.'

@@ -31,6 +31,10 @@ final readonly class Money
             throw InvalidMoneyException::emptyCurrency();
         }
 
+        if (1 !== preg_match('/^[A-Z]{3}$/D', $normalizedCurrency)) {
+            throw InvalidMoneyException::invalidCurrency();
+        }
+
         return new self($amount, $normalizedCurrency);
     }
 

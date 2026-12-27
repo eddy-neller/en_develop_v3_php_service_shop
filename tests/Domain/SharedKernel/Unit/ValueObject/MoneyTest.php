@@ -6,6 +6,7 @@ namespace App\Tests\Domain\SharedKernel\Unit\ValueObject;
 
 use App\Domain\SharedKernel\Exception\InvalidMoneyException;
 use App\Domain\SharedKernel\ValueObject\Money;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class MoneyTest extends TestCase
@@ -70,5 +71,25 @@ final class MoneyTest extends TestCase
     {
         $this->assertTrue(Money::zero()->isZero());
         $this->assertFalse(Money::fromInt(1)->isZero());
+    }
+
+    #[DataProvider('invalidCurrencies')]
+    public function testFromIntThrowsWhenCurrencyIsNotAThreeLetterCode(string $currency): void
+    {
+        $this->expectException(InvalidMoneyException::class);
+        $this->expectExceptionMessage('Currency must be a three-letter code.');
+
+        Money::fromInt(1000, $currency);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidCurrencies(): iterable
+    {
+        yield 'word' => ['bananes'];
+        yield 'too short' => ['EU'];
+        yield 'digits' => ['E12'];
+        yield 'symbol' => ['€'];
     }
 }

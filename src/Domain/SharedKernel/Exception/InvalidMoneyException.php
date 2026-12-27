@@ -16,6 +16,11 @@ final class InvalidMoneyException extends DomainException implements InvalidArgu
         return new self('Currency cannot be empty.');
     }
 
+    public static function invalidCurrency(): self
+    {
+        return new self('Currency must be a three-letter code.');
+    }
+
     public static function currenciesDiffer(): self
     {
         return new self('Money must be in the same currency.');

@@ -21,19 +21,10 @@ final readonly class Money
 
     public static function fromInt(int $amount, string $currency = 'EUR'): self
     {
-        if ($amount < 0) {
-            throw InvalidMoneyException::negativeAmount();
-        }
+        self::assertAmountNotNegative($amount);
 
         $normalizedCurrency = strtoupper(trim($currency));
-
-        if ('' === $normalizedCurrency) {
-            throw InvalidMoneyException::emptyCurrency();
-        }
-
-        if (1 !== preg_match('/^[A-Z]{3}$/D', $normalizedCurrency)) {
-            throw InvalidMoneyException::invalidCurrency();
-        }
+        self::assertCurrencyIsAThreeLetterCode($normalizedCurrency);
 
         return new self($amount, $normalizedCurrency);
     }
@@ -52,9 +43,7 @@ final readonly class Money
 
     public function multiply(int $multiplier): self
     {
-        if ($multiplier < 0) {
-            throw InvalidMoneyException::negativeMultiplier();
-        }
+        $this->assertMultiplierNotNegative($multiplier);
 
         return new self($this->amount * $multiplier, $this->currency);
     }
@@ -88,6 +77,31 @@ final readonly class Money
     {
         if ($this->currency !== $other->currency) {
             throw InvalidMoneyException::currenciesDiffer();
+        }
+    }
+
+    private static function assertAmountNotNegative(int $amount): void
+    {
+        if ($amount < 0) {
+            throw InvalidMoneyException::negativeAmount();
+        }
+    }
+
+    private static function assertCurrencyIsAThreeLetterCode(string $currency): void
+    {
+        if ('' === $currency) {
+            throw InvalidMoneyException::emptyCurrency();
+        }
+
+        if (1 !== preg_match('/^[A-Z]{3}$/D', $currency)) {
+            throw InvalidMoneyException::invalidCurrency();
+        }
+    }
+
+    private function assertMultiplierNotNegative(int $multiplier): void
+    {
+        if ($multiplier < 0) {
+            throw InvalidMoneyException::negativeMultiplier();
         }
     }
 }

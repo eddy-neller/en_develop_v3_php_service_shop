@@ -50,13 +50,15 @@ src/Domain/
   - `updatedAt` (via `$this->touch($now);`),
   - les Domain Events.
 - **Une règle porte un nom** : dans un `Model`, un `throw` ne s'écrit que dans une méthode `assertXxx()`.
-  Seule exception, `?? throw`, pour un élément introuvable.
+  Deux exceptions, qui ne sont pas des règles : `?? throw`, pour un élément introuvable, et le `throw`
+  qui ouvre un `catch`, pour traduire une exception.
   - Le nom dit la règle (`assertHasImage()`), jamais `assertValid()` ni `check()`.
   - Elle est privée, sauf si un handler doit l'appeler (`assertEditableBy()`).
   - L'appel dépend du type de règle : un **invariant**, toujours vrai, se vérifie à la création **et** dans
     `reconstitute()` ; une **condition d'action** (un plafond, une image pour publier), au début de l'action
     seulement. Un plafond dans `reconstitute()` rendrait illisibles les données existantes le jour où il baisse.
-  - Les Value Objects ne sont pas concernés : leur factory est déjà la règle.
+  - Un **Value Object à plusieurs champs** suit la même règle (`Money`).
+    À un seul champ, il n'est pas concerné : sa factory est déjà la règle.
 - **Un agrégat ne rend jamais ses entités internes modifiables**, mais des copies (`clone`) :
   `Customer::getAddresses()`, `Cart::getLines()`. Modifier l'objet rendu contournerait ses règles.
 - Les **décisions métier** vivent ici, pas dans l'Application. Ex. « quantité 0 ⇒ retirer la ligne » → méthode d'agrégat dédiée (`Cart::changeLineQuantity()`), jamais un `if` dans un handler.
@@ -202,9 +204,10 @@ Les règles de forme de cette page qui se lisent par réflexion sont **vérifié
 `DomainConventionTest` (suite `domain.shared`), voisin de `DomainTestCoverageTest`. Il casse le build
 dès qu'une classe s'en écarte :
 
-- Value Object : `final`, constructeur `private`, propriétés `private readonly`, `equals(self $other): bool` ;
+- Value Object : `final`, constructeur `private`, propriétés `private readonly`, `equals(self $other): bool`,
+  `throw` seulement dans `assertXxx()` s'il a plusieurs champs ;
 - `Model` : `final`, aucun constructeur public, aucun `setXxx()` public, `updatedAt` affecté
-  seulement par `touch()` (et le constructeur), `throw` seulement dans `assertXxx()` (ou `?? throw`) ;
+  seulement par `touch()` (et le constructeur), `throw` seulement dans `assertXxx()` ;
 - Domain Event : `final`, immuable, `DomainEventInterface` + `DomainEventIdentityTrait`, nom en `…Event` ;
 - toute exception de `Exception/` hérite de `SharedKernel\Exception\DomainException` ;
 - ni Domain ni Application ne font `new DateTimeImmutable()` sans date.

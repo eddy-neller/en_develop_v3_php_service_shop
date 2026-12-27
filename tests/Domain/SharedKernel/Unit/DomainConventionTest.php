@@ -13,6 +13,7 @@ use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ReflectionClass;
 use ReflectionMethod;
+use ReflectionProperty;
 use RegexIterator;
 
 /**
@@ -140,36 +141,23 @@ final class DomainConventionTest extends TestCase
 
     /**
      * Une règle porte un nom : dans un `Model`, un `throw` ne s'écrit que dans une méthode
-     * `assertXxx()`. Seule exception, `?? throw`, pour un élément introuvable.
+     * `assertXxx()`.
      */
     public function testEntitiesNameTheirRules(): void
     {
-        $this->assertNoViolation('entity', 'Model', static function (ReflectionClass $class): array {
-            $rules = array_filter(
-                $class->getMethods(),
-                static fn (ReflectionMethod $method): bool => 1 === preg_match('/^assert[A-Z]/', $method->getName()),
-            );
-            $violations = [];
-            $previous = null;
+        $this->assertNoViolation('entity', 'Model', fn (ReflectionClass $class): array => $this->unnamedRules($class));
+    }
 
-            foreach (PhpToken::tokenize((string) file_get_contents((string) $class->getFileName())) as $token) {
-                if ($token->isIgnorable()) {
-                    continue;
-                }
+    /**
+     * Même règle pour un Value Object à plusieurs champs. À un seul champ, la factory est déjà la
+     * règle : la nommer n'apporterait rien.
+     */
+    public function testValueObjectsWithSeveralFieldsNameTheirRules(): void
+    {
+        $this->assertNoViolation('Value Object', 'ValueObject', function (ReflectionClass $class): array {
+            $fields = array_filter($class->getProperties(), static fn (ReflectionProperty $property): bool => !$property->isStatic());
 
-                $isRule = array_any(
-                    $rules,
-                    static fn (ReflectionMethod $rule): bool => $token->line >= $rule->getStartLine() && $token->line <= $rule->getEndLine(),
-                );
-
-                if ($token->is(T_THROW) && true !== $previous?->is(T_COALESCE) && !$isRule) {
-                    $violations[] = sprintf('throw outside an assertXxx() method at line %d', $token->line);
-                }
-
-                $previous = $token;
-            }
-
-            return $violations;
+            return count($fields) > 1 ? $this->unnamedRules($class) : [];
         });
     }
 
@@ -260,6 +248,53 @@ final class DomainConventionTest extends TestCase
             $violations,
             sprintf("%s convention violated (src/Domain/AGENTS.md):\n  - %s", $kind, implode("\n  - ", $violations)),
         );
+    }
+
+    /**
+     * Les `throw` écrits hors d'une méthode `assertXxx()`. Deux exceptions, qui ne sont pas des
+     * règles : `?? throw`, pour un élément introuvable, et le `throw` qui ouvre un `catch`, pour
+     * traduire une exception.
+     *
+     * @param ReflectionClass<object> $class
+     *
+     * @return list<string>
+     */
+    private function unnamedRules(ReflectionClass $class): array
+    {
+        $rules = array_filter(
+            $class->getMethods(),
+            static fn (ReflectionMethod $method): bool => 1 === preg_match('/^assert[A-Z]/', $method->getName()),
+        );
+        $violations = [];
+        $previous = null;
+        $opensCatch = false;
+
+        foreach (PhpToken::tokenize((string) file_get_contents((string) $class->getFileName())) as $token) {
+            if ($token->isIgnorable()) {
+                continue;
+            }
+
+            if ($token->is(T_CATCH)) {
+                $opensCatch = true;
+            }
+
+            $isRule = array_any(
+                $rules,
+                static fn (ReflectionMethod $rule): bool => $token->line >= $rule->getStartLine() && $token->line <= $rule->getEndLine(),
+            );
+
+            if ($token->is(T_THROW) && true !== $previous?->is(T_COALESCE) && !$opensCatch && !$isRule) {
+                $violations[] = sprintf('throw outside an assertXxx() method at line %d', $token->line);
+            }
+
+            if ($token->is([';', '}'])) {
+                $opensCatch = false;
+            }
+
+            $previous = $token;
+        }
+
+        return $violations;
     }
 
     /**

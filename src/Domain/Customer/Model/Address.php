@@ -224,7 +224,7 @@ final class Address
     private static function assertLength(string $value, int $min, int $max, string $label): string
     {
         $trimmed = trim($value);
-        $length = strlen($trimmed);
+        $length = mb_strlen($trimmed);
 
         if ($length < $min || $length > $max) {
             throw InvalidAddressException::lengthOutOfRange($label, $min, $max);

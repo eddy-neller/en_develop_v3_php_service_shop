@@ -145,6 +145,21 @@ final class AddressTest extends TestCase
         $this->assertSame($updatedAt, $address->getUpdatedAt());
     }
 
+    /** Trente « é » font soixante octets : la limite porte sur les caracteres. */
+    public function testLengthsAreCountedInCharactersNotInBytes(): void
+    {
+        $city = str_repeat('é', 30);
+
+        $this->assertSame($city, $this->createWith(city: $city)->getCity());
+    }
+
+    public function testASingleAccentedCharacterIsTooShort(): void
+    {
+        $this->expectException(InvalidAddressException::class);
+
+        $this->createWith(label: 'é');
+    }
+
     public function testCreateThrowsOnInvalidLabel(): void
     {
         $this->expectException(InvalidAddressException::class);
@@ -158,6 +173,23 @@ final class AddressTest extends TestCase
             street: '12 Main St',
             zipCode: '12345',
             city: 'Paris',
+            country: 'France',
+            phone: '+33 1 23 45 67 89',
+            now: new DateTimeImmutable('2025-01-01 10:00:00'),
+        );
+    }
+
+    private function createWith(string $label = 'Home', string $city = 'Paris'): Address
+    {
+        return Address::create(
+            id: AddressId::fromString(self::ADDRESS_ID),
+            ownerId: CustomerId::fromString(self::CUSTOMER_ID),
+            label: $label,
+            firstname: 'John',
+            lastname: 'Doe',
+            street: '12 Main St',
+            zipCode: '12345',
+            city: $city,
             country: 'France',
             phone: '+33 1 23 45 67 89',
             now: new DateTimeImmutable('2025-01-01 10:00:00'),

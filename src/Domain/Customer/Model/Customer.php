@@ -83,7 +83,8 @@ final class Customer
         ?UserAccountId $userAccountId = null,
         array $addresses = [],
     ): self {
-        self::assertAddressesConsistent($id, $addresses);
+        self::assertAddressesBelongTo($id, $addresses);
+        self::assertExactlyOneDefaultAddress($id, $addresses);
 
         return new self(
             id: $id,
@@ -120,9 +121,7 @@ final class Customer
      */
     public function disable(DateTimeImmutable $now): void
     {
-        if (null === $this->userAccountId) {
-            throw new CustomerWithoutAccountException();
-        }
+        $this->assertHasAccount();
 
         if ($this->status->isDisabled()) {
             return;
@@ -162,9 +161,7 @@ final class Customer
         DateTimeImmutable $now,
         ?string $company = null,
     ): void {
-        if (count($this->addresses) >= self::MAX_ADDRESSES) {
-            throw new AddressLimitReachedException();
-        }
+        $this->assertRoomForAnAddress();
 
         $this->addresses[] = Address::create(
             id: $addressId,
@@ -326,22 +323,38 @@ final class Customer
     /**
      * @param list<Address> $addresses
      */
-    private static function assertAddressesConsistent(CustomerId $id, array $addresses): void
+    private static function assertAddressesBelongTo(CustomerId $id, array $addresses): void
     {
-        $defaults = 0;
-
         foreach ($addresses as $address) {
             if (!$address->belongsTo($id)) {
                 throw new LogicException(sprintf('Customer "%s" holds an address of another customer.', $id->toString()));
             }
-
-            if ($address->isDefault()) {
-                ++$defaults;
-            }
         }
+    }
+
+    /**
+     * @param list<Address> $addresses
+     */
+    private static function assertExactlyOneDefaultAddress(CustomerId $id, array $addresses): void
+    {
+        $defaults = count(array_filter($addresses, static fn (Address $address): bool => $address->isDefault()));
 
         if ([] !== $addresses && 1 !== $defaults) {
             throw new LogicException(sprintf('Customer "%s" must have exactly one default address, %d found.', $id->toString(), $defaults));
+        }
+    }
+
+    private function assertHasAccount(): void
+    {
+        if (null === $this->userAccountId) {
+            throw new CustomerWithoutAccountException();
+        }
+    }
+
+    private function assertRoomForAnAddress(): void
+    {
+        if (count($this->addresses) >= self::MAX_ADDRESSES) {
+            throw new AddressLimitReachedException();
         }
     }
 

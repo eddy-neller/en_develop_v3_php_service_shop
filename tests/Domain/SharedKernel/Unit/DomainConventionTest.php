@@ -7,6 +7,7 @@ namespace App\Tests\Domain\SharedKernel\Unit;
 use App\Domain\SharedKernel\Event\DomainEventIdentityTrait;
 use App\Domain\SharedKernel\Event\DomainEventInterface;
 use App\Domain\SharedKernel\Exception\DomainException;
+use PhpToken;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -131,6 +132,41 @@ final class DomainConventionTest extends TestCase
                 }
 
                 $violations[] = sprintf('updatedAt assigned outside touch() at line %d', $number);
+            }
+
+            return $violations;
+        });
+    }
+
+    /**
+     * Une règle porte un nom : dans un `Model`, un `throw` ne s'écrit que dans une méthode
+     * `assertXxx()`. Seule exception, `?? throw`, pour un élément introuvable.
+     */
+    public function testEntitiesNameTheirRules(): void
+    {
+        $this->assertNoViolation('entity', 'Model', static function (ReflectionClass $class): array {
+            $rules = array_filter(
+                $class->getMethods(),
+                static fn (ReflectionMethod $method): bool => 1 === preg_match('/^assert[A-Z]/', $method->getName()),
+            );
+            $violations = [];
+            $previous = null;
+
+            foreach (PhpToken::tokenize((string) file_get_contents((string) $class->getFileName())) as $token) {
+                if ($token->isIgnorable()) {
+                    continue;
+                }
+
+                $isRule = array_any(
+                    $rules,
+                    static fn (ReflectionMethod $rule): bool => $token->line >= $rule->getStartLine() && $token->line <= $rule->getEndLine(),
+                );
+
+                if ($token->is(T_THROW) && true !== $previous?->is(T_COALESCE) && !$isRule) {
+                    $violations[] = sprintf('throw outside an assertXxx() method at line %d', $token->line);
+                }
+
+                $previous = $token;
             }
 
             return $violations;

@@ -75,11 +75,8 @@ final class Category
         int $level = 0,
         bool $hasChildren = false,
     ): self {
-        self::assertLevel($level);
-
-        if ($productCount < 0) {
-            throw new InvalidArgumentException('Product count cannot be negative.');
-        }
+        self::assertLevelNotNegative($level);
+        self::assertProductCountNotNegative($productCount);
 
         return new self(
             id: $id,
@@ -97,9 +94,7 @@ final class Category
 
     public function delete(DateTimeImmutable $now): void
     {
-        if ($this->productCount > 0 || $this->hasChildren) {
-            throw new CategoryNotEmptyException();
-        }
+        $this->assertEmpty();
 
         $this->touch($now);
 
@@ -131,13 +126,8 @@ final class Category
      */
     public function moveTo(?CategoryId $parentId, bool $parentIsDescendant, DateTimeImmutable $now): void
     {
-        if (null !== $parentId && $this->id->equals($parentId)) {
-            throw CategoryCycleException::parentIsItself();
-        }
-
-        if ($parentIsDescendant) {
-            throw CategoryCycleException::parentIsDescendant();
-        }
+        $this->assertNotItsOwnParent($parentId);
+        $this->assertParentIsNotADescendant($parentIsDescendant);
 
         $this->parentId = $parentId;
         $this->touch($now);
@@ -153,9 +143,7 @@ final class Category
 
     public function decreaseProductCount(DateTimeImmutable $now): void
     {
-        if (0 === $this->productCount) {
-            throw new InvalidArgumentException('Product count cannot be negative.');
-        }
+        $this->assertHasProducts();
 
         --$this->productCount;
         $this->touch($now);
@@ -211,10 +199,45 @@ final class Category
         return $this->updatedAt;
     }
 
-    private static function assertLevel(int $level): void
+    private static function assertLevelNotNegative(int $level): void
     {
         if ($level < 0) {
             throw new InvalidArgumentException('Category level must be positive.');
+        }
+    }
+
+    private static function assertProductCountNotNegative(int $productCount): void
+    {
+        if ($productCount < 0) {
+            throw new InvalidArgumentException('Product count cannot be negative.');
+        }
+    }
+
+    private function assertHasProducts(): void
+    {
+        if (0 === $this->productCount) {
+            throw new InvalidArgumentException('Product count cannot be negative.');
+        }
+    }
+
+    private function assertEmpty(): void
+    {
+        if ($this->productCount > 0 || $this->hasChildren) {
+            throw new CategoryNotEmptyException();
+        }
+    }
+
+    private function assertNotItsOwnParent(?CategoryId $parentId): void
+    {
+        if (null !== $parentId && $this->id->equals($parentId)) {
+            throw CategoryCycleException::parentIsItself();
+        }
+    }
+
+    private function assertParentIsNotADescendant(bool $parentIsDescendant): void
+    {
+        if ($parentIsDescendant) {
+            throw CategoryCycleException::parentIsDescendant();
         }
     }
 

@@ -57,6 +57,8 @@ src/Domain/
     `reconstitute()` ; une **condition d'action** (un plafond, une image pour publier), au début de l'action
     seulement. Un plafond dans `reconstitute()` rendrait illisibles les données existantes le jour où il baisse.
   - Les Value Objects ne sont pas concernés : leur factory est déjà la règle.
+- **Un agrégat ne rend jamais ses entités internes modifiables**, mais des copies (`clone`) :
+  `Customer::getAddresses()`, `Cart::getLines()`. Modifier l'objet rendu contournerait ses règles.
 - Les **décisions métier** vivent ici, pas dans l'Application. Ex. « quantité 0 ⇒ retirer la ligne » → méthode d'agrégat dédiée (`Cart::changeLineQuantity()`), jamais un `if` dans un handler.
 
 ---

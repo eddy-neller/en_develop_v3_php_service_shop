@@ -143,10 +143,14 @@ final class Cart
         $this->recordEvent(new CartClearedEvent($this->id, $this->ownerId, $now));
     }
 
-    /** @return list<CartLine> */
+    /**
+     * Rend des copies : une ligne ne change que par son panier.
+     *
+     * @return list<CartLine>
+     */
     public function getLines(): array
     {
-        return $this->lines;
+        return array_map(static fn (CartLine $line): CartLine => clone $line, $this->lines);
     }
 
     public function getId(): CartId

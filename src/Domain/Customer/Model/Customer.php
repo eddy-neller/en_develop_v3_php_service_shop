@@ -276,23 +276,25 @@ final class Customer
         $this->recordEvent(new DefaultAddressChangedEvent($this->id, $this->userAccountId, $addressId, $now));
     }
 
+    /**
+     * Rend une copie : une adresse ne change que par son client, qui garantit une seule adresse par
+     * defaut.
+     */
     public function findAddress(AddressId $addressId): ?Address
     {
-        foreach ($this->addresses as $address) {
-            if ($address->getId()->equals($addressId)) {
-                return $address;
-            }
-        }
+        $address = $this->ownAddress($addressId);
 
-        return null;
+        return null === $address ? null : clone $address;
     }
 
     /**
+     * Rend des copies, pour la meme raison que `findAddress()`.
+     *
      * @return list<Address>
      */
     public function getAddresses(): array
     {
-        return $this->addresses;
+        return array_map(static fn (Address $address): Address => clone $address, $this->addresses);
     }
 
     public function getId(): CustomerId
@@ -360,7 +362,12 @@ final class Customer
 
     private function getAddress(AddressId $addressId): Address
     {
-        return $this->findAddress($addressId) ?? throw new AddressNotFoundException();
+        return $this->ownAddress($addressId) ?? throw new AddressNotFoundException();
+    }
+
+    private function ownAddress(AddressId $addressId): ?Address
+    {
+        return array_find($this->addresses, static fn (Address $address): bool => $address->getId()->equals($addressId));
     }
 
     private function oldestAddress(): ?Address

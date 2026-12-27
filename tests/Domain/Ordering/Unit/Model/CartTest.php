@@ -246,6 +246,21 @@ final class CartTest extends TestCase
         self::assertSame($untouched, $cart->getUpdatedAt());
     }
 
+    public function testChangingAReturnedLineLeavesTheCartUntouched(): void
+    {
+        $cart = $this->createCart();
+        $cart->addLine(
+            CartLineId::fromString(self::LINE_ID),
+            ProductId::fromString(self::PRODUCT_ID),
+            CartLineQuantity::fromInt(2),
+            new DateTimeImmutable(),
+        );
+
+        $cart->getLines()[0]->changeQuantity(CartLineQuantity::fromInt(9));
+
+        self::assertSame(2, $cart->getLines()[0]->getQuantity()->toInt());
+    }
+
     private function createCart(): Cart
     {
         return Cart::create(

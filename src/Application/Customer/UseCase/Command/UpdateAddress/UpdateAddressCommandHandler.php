@@ -63,7 +63,7 @@ final readonly class UpdateAddressCommandHandler implements CommandHandlerInterf
                 $this->repository->save($customer);
                 $this->eventBus->publishAll($customer->releaseEvents());
 
-                return $current;
+                return $customer->findAddress($addressId) ?? throw new AddressNotFoundException();
             },
         );
 

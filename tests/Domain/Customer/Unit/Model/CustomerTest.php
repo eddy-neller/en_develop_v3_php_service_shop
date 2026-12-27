@@ -482,6 +482,19 @@ final class CustomerTest extends TestCase
         );
     }
 
+    public function testChangingAReturnedAddressLeavesTheCustomerUntouched(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+        $customer = $this->aCustomer($now);
+        $this->addAddress($customer, self::ADDRESS_A, $now);
+
+        $customer->getAddresses()[0]->unsetDefault($now);
+        $customer->findAddress(AddressId::fromString(self::ADDRESS_A))?->unsetDefault($now);
+
+        self::assertTrue($customer->getAddresses()[0]->isDefault());
+        self::assertTrue($customer->findAddress(AddressId::fromString(self::ADDRESS_A))?->isDefault());
+    }
+
     private function aCustomer(DateTimeImmutable $now): Customer
     {
         return Customer::create(

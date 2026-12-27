@@ -41,9 +41,7 @@ final readonly class SetDefaultAddressCommandHandler implements CommandHandlerIn
 
         $address = $this->transactional->transactional(function () use ($ownerId, $addressId): Address {
             $customer = $this->repository->findById($ownerId);
-            $address = $customer?->findAddress($addressId);
-
-            if (null === $customer || null === $address) {
+            if (null === $customer || null === $customer->findAddress($addressId)) {
                 throw new AddressNotFoundException();
             }
 
@@ -52,7 +50,7 @@ final readonly class SetDefaultAddressCommandHandler implements CommandHandlerIn
             $this->repository->save($customer);
             $this->eventBus->publishAll($customer->releaseEvents());
 
-            return $address;
+            return $customer->findAddress($addressId) ?? throw new AddressNotFoundException();
         });
 
         return AddressItem::fromAddress($address);

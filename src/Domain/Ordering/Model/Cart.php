@@ -18,6 +18,7 @@ use App\Domain\Ordering\ValueObject\CartLineQuantity;
 use App\Domain\Ordering\ValueObject\CartLineQuantityChange;
 use App\Domain\SharedKernel\Event\DomainEventTrait;
 use DateTimeImmutable;
+use LogicException;
 
 /**
  * Racine d'agregat. Une ligne est identifiee par son **produit** : deux ajouts du meme
@@ -50,7 +51,13 @@ final class Cart
         return $cart;
     }
 
-    /** @param list<CartLine> $lines */
+    /**
+     * Verifie ce que MongoDB ne sait pas garantir : une seule ligne par produit.
+     *
+     * @param list<CartLine> $lines
+     *
+     * @throws LogicException document incoherent : un bug, jamais une saisie
+     */
     public static function reconstitute(
         CartId $id,
         CustomerId $ownerId,
@@ -58,6 +65,8 @@ final class Cart
         DateTimeImmutable $createdAt,
         DateTimeImmutable $updatedAt,
     ): self {
+        self::assertOneLinePerProduct($id, $lines);
+
         return new self($id, $ownerId, $lines, $createdAt, $updatedAt);
     }
 
@@ -158,6 +167,22 @@ final class Cart
     public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /** @param list<CartLine> $lines */
+    private static function assertOneLinePerProduct(CartId $id, array $lines): void
+    {
+        $seen = [];
+
+        foreach ($lines as $line) {
+            $productId = $line->getProductId()->toString();
+
+            if (isset($seen[$productId])) {
+                throw new LogicException(sprintf('Cart "%s" holds product "%s" on several lines.', $id->toString(), $productId));
+            }
+
+            $seen[$productId] = true;
+        }
     }
 
     private function getLineByProduct(ProductId $productId): CartLine

@@ -21,6 +21,7 @@ use App\Domain\Customer\ValueObject\CustomerStatus;
 use App\Domain\Customer\ValueObject\UserAccountId;
 use App\Domain\SharedKernel\Event\DomainEventTrait;
 use DateTimeImmutable;
+use LogicException;
 
 /**
  * Racine d'agregat. Elle porte ses adresses (voir `Address`) et garantit au plus
@@ -66,7 +67,13 @@ final class Customer
     }
 
     /**
+     * Verifie ce que MongoDB ne sait pas garantir : a qui sont les adresses, et laquelle est celle
+     * par defaut. Le plafond `MAX_ADDRESSES` n'y est **pas** verifie, et c'est voulu : le baisser
+     * rendrait illisibles les clients qui le depassent deja.
+     *
      * @param list<Address> $addresses
+     *
+     * @throws LogicException document incoherent : un bug, jamais une saisie
      */
     public static function reconstitute(
         CustomerId $id,
@@ -76,6 +83,8 @@ final class Customer
         ?UserAccountId $userAccountId = null,
         array $addresses = [],
     ): self {
+        self::assertAddressesConsistent($id, $addresses);
+
         return new self(
             id: $id,
             userAccountId: $userAccountId,
@@ -312,6 +321,28 @@ final class Customer
     public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    /**
+     * @param list<Address> $addresses
+     */
+    private static function assertAddressesConsistent(CustomerId $id, array $addresses): void
+    {
+        $defaults = 0;
+
+        foreach ($addresses as $address) {
+            if (!$address->belongsTo($id)) {
+                throw new LogicException(sprintf('Customer "%s" holds an address of another customer.', $id->toString()));
+            }
+
+            if ($address->isDefault()) {
+                ++$defaults;
+            }
+        }
+
+        if ([] !== $addresses && 1 !== $defaults) {
+            throw new LogicException(sprintf('Customer "%s" must have exactly one default address, %d found.', $id->toString(), $defaults));
+        }
     }
 
     private function getAddress(AddressId $addressId): Address

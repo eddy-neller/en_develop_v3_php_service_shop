@@ -22,6 +22,7 @@ use App\Domain\Customer\ValueObject\CustomerId;
 use App\Domain\Customer\ValueObject\CustomerStatus;
 use App\Domain\Customer\ValueObject\UserAccountId;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 
 final class CustomerTest extends TestCase
@@ -196,6 +197,51 @@ final class CustomerTest extends TestCase
         self::assertSame($updatedAt, $customer->getUpdatedAt());
         self::assertCount(1, $customer->getAddresses());
         self::assertSame([], $customer->releaseEvents());
+    }
+
+    public function testReconstituteRefusesAddressesWithoutADefault(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('must have exactly one default address, 0 found.');
+
+        $this->reconstituteWith([$this->anAddress(self::ADDRESS_A, $now, isDefault: false)]);
+    }
+
+    public function testReconstituteRefusesTwoDefaultAddresses(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('must have exactly one default address, 2 found.');
+
+        $this->reconstituteWith([
+            $this->anAddress(self::ADDRESS_A, $now, isDefault: true),
+            $this->anAddress(self::ADDRESS_B, $now, isDefault: true),
+        ]);
+    }
+
+    public function testReconstituteRefusesTheAddressOfAnotherCustomer(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('holds an address of another customer.');
+
+        $this->reconstituteWith([$this->anAddress(self::ADDRESS_A, $now, isDefault: true, ownerId: self::ACCOUNT_ID)]);
+    }
+
+    /** Le plafond peut baisser un jour : un client qui le depasse deja doit rester lisible. */
+    public function testReconstituteAcceptsMoreAddressesThanTheLimit(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+        $addresses = [];
+        for ($index = 0; $index <= Customer::MAX_ADDRESSES; ++$index) {
+            $addresses[] = $this->anAddress(sprintf('550e8400-e29b-41d4-a716-44665544010%d', $index), $now, isDefault: 0 === $index);
+        }
+
+        self::assertCount(Customer::MAX_ADDRESSES + 1, $this->reconstituteWith($addresses)->getAddresses());
     }
 
     public function testTheFirstAddressBecomesTheDefaultAndTheNextOnesDoNot(): void
@@ -461,11 +507,25 @@ final class CustomerTest extends TestCase
         );
     }
 
-    private function anAddress(string $addressId, DateTimeImmutable $now, bool $isDefault): Address
+    /** @param list<Address> $addresses */
+    private function reconstituteWith(array $addresses): Customer
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+
+        return Customer::reconstitute(
+            id: CustomerId::fromString(self::CUSTOMER_ID),
+            status: CustomerStatus::active(),
+            createdAt: $now,
+            updatedAt: $now,
+            addresses: $addresses,
+        );
+    }
+
+    private function anAddress(string $addressId, DateTimeImmutable $now, bool $isDefault, string $ownerId = self::CUSTOMER_ID): Address
     {
         return Address::create(
             id: AddressId::fromString($addressId),
-            ownerId: CustomerId::fromString(self::CUSTOMER_ID),
+            ownerId: CustomerId::fromString($ownerId),
             label: 'Domicile',
             firstname: 'John',
             lastname: 'Doe',

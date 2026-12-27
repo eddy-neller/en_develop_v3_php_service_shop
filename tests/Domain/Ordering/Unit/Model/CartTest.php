@@ -14,11 +14,13 @@ use App\Domain\Ordering\Event\Cart\CartLineRemovedEvent;
 use App\Domain\Ordering\Exception\CartLineNotFoundException;
 use App\Domain\Ordering\Exception\CartQuantityExceededException;
 use App\Domain\Ordering\Model\Cart;
+use App\Domain\Ordering\Model\CartLine;
 use App\Domain\Ordering\ValueObject\CartId;
 use App\Domain\Ordering\ValueObject\CartLineId;
 use App\Domain\Ordering\ValueObject\CartLineQuantity;
 use App\Domain\Ordering\ValueObject\CartLineQuantityChange;
 use DateTimeImmutable;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 
 final class CartTest extends TestCase
@@ -120,6 +122,27 @@ final class CartTest extends TestCase
         );
 
         self::assertSame([], $cart->releaseEvents());
+    }
+
+    public function testReconstituteRefusesTheSameProductOnTwoLines(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+        $line = static fn (string $lineId): CartLine => CartLine::create(
+            CartLineId::fromString($lineId),
+            ProductId::fromString(self::PRODUCT_ID),
+            CartLineQuantity::fromInt(1),
+        );
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('on several lines.');
+
+        Cart::reconstitute(
+            CartId::fromString(self::CART_ID),
+            CustomerId::fromString(self::CUSTOMER_ID),
+            [$line(self::LINE_ID), $line(self::CART_ID)],
+            $now,
+            $now,
+        );
     }
 
     /**

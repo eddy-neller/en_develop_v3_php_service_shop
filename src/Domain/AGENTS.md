@@ -75,6 +75,9 @@ src/Domain/
   en interne — seuls autorisés à instancier.
 - Validation métier dans le constructeur privé / la factory (`fromString`, `fromInt`, …) : un état invalide
   ne doit jamais pouvoir exister, même via un statut « enum-like » (`fromInt` valide la borne).
+- **Avant de réduire une longueur ou de durcir un format, corriger les données existantes par une migration.**
+  Ces bornes sont revérifiées à chaque lecture de la base (`CategoryTitle`, `Address`…) : une valeur déjà enregistrée qui
+  ne les respecte plus rendrait son agrégat illisible.
 - Comparaison par valeur : `equals(self $other): bool`.
 - Utiliser des VOs pour : emails, montants, quantités, statuts, préférences, langues, tokens, limites, etc. — **pas de `string`/`int` bruts** pour ces concepts.
 - Le VO encapsule **toute** l'arithmétique et les conversions de son concept :

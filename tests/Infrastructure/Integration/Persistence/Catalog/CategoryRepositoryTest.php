@@ -42,7 +42,7 @@ final class CategoryRepositoryTest extends MongoPersistenceTestCase
 
         $movedChild = $this->categories->findById($child->getId());
         self::assertNotNull($movedChild);
-        $movedChild->moveTo(null, new DateTimeImmutable());
+        $movedChild->moveTo(null, false, new DateTimeImmutable());
         $this->transactional->transactional(function () use ($movedChild): void {
             $this->categories->save($movedChild);
         });

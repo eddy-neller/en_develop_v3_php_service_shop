@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Domain\Catalog\Unit\Model;
 
+use App\Domain\Catalog\Exception\CategoryCycleException;
 use App\Domain\Catalog\Exception\CategoryNotEmptyException;
 use App\Domain\Catalog\Model\Category;
 use App\Domain\Catalog\ValueObject\CategoryDescription;
@@ -104,7 +105,7 @@ final class CategoryTest extends TestCase
         $now = new DateTimeImmutable('2025-01-02 10:00:00');
         $parentId = CategoryId::fromString(self::PARENT_ID);
 
-        $category->moveTo($parentId, $now);
+        $category->moveTo($parentId, false, $now);
 
         $this->assertTrue($category->getParentId()?->equals($parentId));
         $this->assertSame($now, $category->getUpdatedAt());
@@ -115,10 +116,30 @@ final class CategoryTest extends TestCase
         $category = $this->createCategoryWithParent();
         $now = new DateTimeImmutable('2025-01-02 10:00:00');
 
-        $category->moveTo(null, $now);
+        $category->moveTo(null, false, $now);
 
         $this->assertNull($category->getParentId());
         $this->assertSame($now, $category->getUpdatedAt());
+    }
+
+    public function testMoveToRefusesTheCategoryItself(): void
+    {
+        $category = $this->createCategory();
+
+        $this->expectException(CategoryCycleException::class);
+        $this->expectExceptionMessage('Category cannot be its own parent.');
+
+        $category->moveTo($category->getId(), false, new DateTimeImmutable('2025-01-02 10:00:00'));
+    }
+
+    public function testMoveToRefusesADescendant(): void
+    {
+        $category = $this->createCategory();
+
+        $this->expectException(CategoryCycleException::class);
+        $this->expectExceptionMessage('Category cannot be moved below one of its descendants.');
+
+        $category->moveTo(CategoryId::fromString(self::PARENT_ID), true, new DateTimeImmutable('2025-01-02 10:00:00'));
     }
 
     public function testIncreaseProductCountIncrementsAndTouchesUpdatedAt(): void

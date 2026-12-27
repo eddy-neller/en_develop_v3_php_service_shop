@@ -9,6 +9,7 @@ use App\Domain\Catalog\Event\Category\CategoryDeletedEvent;
 use App\Domain\Catalog\Event\Category\CategoryDescriptionUpdatedEvent;
 use App\Domain\Catalog\Event\Category\CategoryMovedEvent;
 use App\Domain\Catalog\Event\Category\CategoryRenamedEvent;
+use App\Domain\Catalog\Exception\CategoryCycleException;
 use App\Domain\Catalog\Exception\CategoryNotEmptyException;
 use App\Domain\Catalog\ValueObject\CategoryDescription;
 use App\Domain\Catalog\ValueObject\CategoryId;
@@ -122,8 +123,22 @@ final class Category
         $this->recordEvent(new CategoryDescriptionUpdatedEvent($this->id, $now));
     }
 
-    public function moveTo(?CategoryId $parentId, DateTimeImmutable $now): void
+    /**
+     * @param bool $parentIsDescendant lu dans l'arbre par le cas d'usage : l'agregat ne connait que
+     *                                 son parent direct
+     *
+     * @throws CategoryCycleException
+     */
+    public function moveTo(?CategoryId $parentId, bool $parentIsDescendant, DateTimeImmutable $now): void
     {
+        if (null !== $parentId && $this->id->equals($parentId)) {
+            throw CategoryCycleException::parentIsItself();
+        }
+
+        if ($parentIsDescendant) {
+            throw CategoryCycleException::parentIsDescendant();
+        }
+
         $this->parentId = $parentId;
         $this->touch($now);
 

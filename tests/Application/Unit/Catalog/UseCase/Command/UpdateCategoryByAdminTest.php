@@ -11,7 +11,7 @@ use App\Application\Shared\Port\ClockInterface;
 use App\Application\Shared\Port\DomainEventBusInterface;
 use App\Application\Shared\Port\SlugGeneratorInterface;
 use App\Application\Shared\Port\TransactionalInterface;
-use App\Domain\Catalog\Exception\CatalogDomainException;
+use App\Domain\Catalog\Exception\CategoryCycleException;
 use App\Domain\Catalog\Exception\CategoryNotFoundException;
 use App\Domain\Catalog\Exception\CategoryTitleAlreadyUsedException;
 use App\Domain\Catalog\Model\Category;
@@ -214,6 +214,7 @@ final class UpdateCategoryByAdminTest extends TestCase
     public function testHandleThrowsWhenParentIsSelf(): void
     {
         $categoryId = CategoryId::fromString(self::CATEGORY_ID);
+        $category = $this->createCategory($categoryId, 'Category', 'category');
 
         $command = new UpdateCategoryByAdminCommand(
             categoryId: $categoryId->toString(),
@@ -223,22 +224,15 @@ final class UpdateCategoryByAdminTest extends TestCase
             parentProvided: true,
         );
 
-        $this->repository->expects($this->never())
-            ->method('findById');
+        $this->transactional->expects($this->once())
+            ->method('transactional')
+            ->willReturnCallback(static fn (callable $callback) => $callback());
+        $this->repository->expects($this->exactly(2))->method('findById')->willReturn($category);
+        $this->clock->expects($this->once())->method('now')->willReturn(new DateTimeImmutable('2024-02-01 12:00:00'));
+        $this->slugGenerator->expects($this->never())->method('generate');
+        $this->repository->expects($this->never())->method('save');
 
-        $this->clock->expects($this->never())
-            ->method('now');
-
-        $this->slugGenerator->expects($this->never())
-            ->method('generate');
-
-        $this->repository->expects($this->never())
-            ->method('save');
-
-        $this->transactional->expects($this->never())
-            ->method('transactional');
-
-        $this->expectException(CatalogDomainException::class);
+        $this->expectException(CategoryCycleException::class);
         $this->expectExceptionMessage('Category cannot be its own parent.');
 
         $this->handler->handle($command);
@@ -318,11 +312,11 @@ final class UpdateCategoryByAdminTest extends TestCase
             ->method('isDescendantOf')
             ->with($parentId, $categoryId)
             ->willReturn(true);
-        $this->clock->expects($this->never())->method('now');
+        $this->clock->expects($this->once())->method('now')->willReturn(new DateTimeImmutable('2024-02-01 12:00:00'));
         $this->slugGenerator->expects($this->never())->method('generate');
         $this->repository->expects($this->never())->method('save');
 
-        $this->expectException(CatalogDomainException::class);
+        $this->expectException(CategoryCycleException::class);
         $this->expectExceptionMessage('Category cannot be moved below one of its descendants.');
 
         $this->handler->handle($command);

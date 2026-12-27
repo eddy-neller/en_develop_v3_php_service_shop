@@ -36,6 +36,23 @@ final class UuidTest extends TestCase
         Uuid::fromString('not-a-uuid');
     }
 
+    /** `$` accepte un saut de ligne final sans le modificateur `D`. */
+    public function testFromStringRejectsATrailingNewline(): void
+    {
+        $this->expectException(InvalidUuidException::class);
+
+        Uuid::fromString(self::VALID_UUID . "\n");
+    }
+
+    /** Un UUID se compare sans tenir compte de la casse (RFC 4122) : une seule forme est gardée. */
+    public function testFromStringNormalizesToLowercase(): void
+    {
+        $uuid = Uuid::fromString(strtoupper(self::VALID_UUID));
+
+        $this->assertSame(self::VALID_UUID, $uuid->toString());
+        $this->assertTrue($uuid->equals(Uuid::fromString(self::VALID_UUID)));
+    }
+
     public function testEqualsComparesByValue(): void
     {
         $uuid = Uuid::fromString(self::VALID_UUID);

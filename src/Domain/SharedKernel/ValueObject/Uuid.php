@@ -9,7 +9,7 @@ use App\Domain\SharedKernel\Exception\InvalidUuidException;
 final class Uuid
 {
     // UUID strict RFC 4122 v1–v5 (version + variant contrôlés)
-    private const string UUID_PATTERN = '/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/';
+    private const string UUID_PATTERN = '/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/D';
 
     private function __construct(
         private readonly string $value,
@@ -22,7 +22,9 @@ final class Uuid
             throw InvalidUuidException::forValue($label, $value);
         }
 
-        return new self($value);
+        // La casse n'a pas de sens dans un UUID : sans cette forme unique, `equals()` distinguerait
+        // deux écritures du même identifiant.
+        return new self(strtolower($value));
     }
 
     public function equals(self $other): bool

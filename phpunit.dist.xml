@@ -55,6 +55,10 @@
         <testsuite name="infra.api-platform.encoder">
             <directory>tests/Infrastructure/Unit/ApiPlatform/Encoder</directory>
         </testsuite>
+        <testsuite name="infra.api-platform.json_schema">
+            <directory>tests/Infrastructure/Unit/ApiPlatform/JsonSchema</directory>
+            <directory>tests/Infrastructure/Integration/ApiPlatform/JsonSchema</directory>
+        </testsuite>
         <testsuite name="infra.api-platform.serializer">
             <directory>tests/Infrastructure/Unit/ApiPlatform/Serializer</directory>
         </testsuite>

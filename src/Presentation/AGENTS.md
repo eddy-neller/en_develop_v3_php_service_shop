@@ -110,6 +110,20 @@ src/Presentation/
   la relation embarquable (`writableLink`) : `{"parent": {"id": …}}` était accepté à côté de l'IRI, et
   un objet sans `id` répondait 500.
 
+### Le schéma OpenAPI, comparé par le front à ses fixtures
+
+`GET /api/docs.jsonopenapi` (dev et test seulement) décrit chaque réponse. Le front en garde une copie
+et y compare ses fixtures : un champ renommé, retiré ou devenu facultatif s'y voit. Deux décorateurs de
+`src/Infrastructure/ApiPlatform/JsonSchema/` le rendent fidèle, sans rien changer aux réponses :
+
+- `AutoGroupSchemaFactory` applique les groupes d'`AutoGroup` : un schéma pour le détail
+  (`<ShortName>-item`), un pour la liste (`<ShortName>-col`) ;
+- `PhpDocPropertyMetadataFactory` lit le `@var` des propriétés `array` et marque `required` ce qui est
+  toujours envoyé. Une propriété à `null` est absente de la réponse, donc jamais `required`.
+
+Le `@var` d'une propriété `array` fait donc partie du contrat : `list<…>` ou `array{champ: type}`,
+**jamais** `array<string, mixed>`. `OpenApiSchemaTest` échoue sinon.
+
 ### Décision : la ressource est la réponse — pas d'Output DTO (2026-12-02)
 
 C'est le patron que recommande la documentation d'API Platform 4, **« DTO as a Resource »**
@@ -146,7 +160,8 @@ abandonnés. **Ne pas reproposer cette migration**, même limitée aux collectio
 - **IRI dans un Input.** API Platform résout `parent` / `category` par le provider du GET et exige une
   `CategoryResource` en retour : un provider qui renvoie un Output casse la résolution (« Invalid IRI », 500).
 - **Bilan.** Une douzaine de classes de plus, les groupes dupliqués pendant la transition, pour un gain
-  qui se limitait à une doc OpenAPI plus précise des collections.
+  qui se limitait à une doc OpenAPI plus précise des collections — obtenue depuis sans Output : « Le
+  schéma OpenAPI », ci-dessus.
 
 ---
 

@@ -50,8 +50,14 @@ api_platform:
         Symfony\Component\Serializer\Exception\ExceptionInterface: 400
         ApiPlatform\Metadata\Exception\InvalidArgumentException: 400
 
+# `jsonopenapi`, en dev et en test seulement : le schéma des réponses en JSON,
+# `GET /api/docs.jsonopenapi`. Le front le recopie pour y comparer ses fixtures. Les deux
+# décorateurs qui le rendent fidèle (`src/Infrastructure/ApiPlatform/JsonSchema/`) n'existent pas
+# non plus en production.
 when@dev:
     api_platform:
+        docs_formats:
+            jsonopenapi: ['application/vnd.openapi+json']
         http_cache:
             invalidation:
                 enabled: true
@@ -66,6 +72,8 @@ when@prod:
 
 when@test:
     api_platform:
+        docs_formats:
+            jsonopenapi: ['application/vnd.openapi+json']
         http_cache:
             invalidation:
                 enabled: true

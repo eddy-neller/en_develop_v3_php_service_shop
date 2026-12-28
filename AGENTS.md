@@ -614,6 +614,7 @@ Regles :
 | `infra.adapter.storage` | `tests/Infrastructure/Unit/Adapter/Storage` | non |
 | `infra.adapter.storage.wiring` | `tests/Infrastructure/Integration/Adapter/Storage` | non |
 | `infra.api-platform.encoder` | `tests/Infrastructure/Unit/ApiPlatform/Encoder` | non |
+| `infra.api-platform.json_schema` | `tests/Infrastructure/Unit/ApiPlatform/JsonSchema`, `tests/Infrastructure/Integration/ApiPlatform/JsonSchema` | non |
 | `infra.api-platform.serializer` | `tests/Infrastructure/Unit/ApiPlatform/Serializer` | non |
 | `infra.api-platform.state` | `tests/Infrastructure/Unit/ApiPlatform/State` | non |
 | `infra.persist` | `tests/Infrastructure/Integration/Persistence` | **oui** |

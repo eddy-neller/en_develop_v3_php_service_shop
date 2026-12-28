@@ -164,6 +164,7 @@ final class CategoryResource
     #[MaxDepth(1)]
     public ?self $parent = null;
 
+    /** @var list<self>|null */
     #[Groups(['shop_category:item:read'])]
     #[MaxDepth(1)]
     public ?array $children = null;

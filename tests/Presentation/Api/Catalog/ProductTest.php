@@ -176,6 +176,15 @@ final class ProductTest extends BaseTest
         }
     }
 
+    public function testColCatalogProductIsEmptyOnTheLargestPageARequestCanName(): void
+    {
+        $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['page' => PHP_INT_MAX]]);
+
+        self::assertNotNull($response);
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        self::assertSame([], $response->toArray());
+    }
+
     public static function provideCreateCatalogProductSuccess(): Generator
     {
         $fakeData = self::getFakeDataCatalogProduct();

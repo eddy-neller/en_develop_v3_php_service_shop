@@ -18,6 +18,13 @@ final readonly class Pagination
      */
     private const int MAX_ITEMS_PER_PAGE = 100;
 
+    /**
+     * Au-dela, `(page - 1) * itemsPerPage` depasserait un entier : PHP rendrait un flottant, que la
+     * base refuse, et `?page=9223372036854775807` repondait 500. Ramenee ici, la page reste loin
+     * apres la derniere : la liste est vide. Vaut `PHP_INT_MAX / MAX_ITEMS_PER_PAGE`.
+     */
+    private const int MAX_PAGE = 92_233_720_368_547_758;
+
     private function __construct(
         public int $page,
         public int $itemsPerPage,
@@ -30,14 +37,14 @@ final readonly class Pagination
         $itemsValue = filter_var($itemsPerPage, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 
         return new self(
-            page: false === $pageValue ? self::DEFAULT_PAGE : (int) $pageValue,
+            page: false === $pageValue ? self::DEFAULT_PAGE : min((int) $pageValue, self::MAX_PAGE),
             itemsPerPage: false === $itemsValue ? self::DEFAULT_ITEMS_PER_PAGE : min((int) $itemsValue, self::MAX_ITEMS_PER_PAGE),
         );
     }
 
     public static function fromValues(int $page, int $itemsPerPage): self
     {
-        $normalizedPage = $page > 0 ? $page : self::DEFAULT_PAGE;
+        $normalizedPage = $page > 0 ? min($page, self::MAX_PAGE) : self::DEFAULT_PAGE;
         $normalizedItemsPerPage = $itemsPerPage > 0 ? min($itemsPerPage, self::MAX_ITEMS_PER_PAGE) : self::DEFAULT_ITEMS_PER_PAGE;
 
         return new self(

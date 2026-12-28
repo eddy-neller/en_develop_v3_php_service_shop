@@ -55,4 +55,15 @@ final class PaginationTest extends TestCase
         $this->assertSame($expectedPage, $pagination->page);
         $this->assertSame($expectedItemsPerPage, $pagination->itemsPerPage);
     }
+
+    /**
+     * Un decalage flottant ferait repondre 500 a la base.
+     */
+    public function testTheOffsetOfTheLastPossiblePageIsStillAnInteger(): void
+    {
+        foreach ([Pagination::fromRaw((string) PHP_INT_MAX, (string) PHP_INT_MAX), Pagination::fromValues(PHP_INT_MAX, PHP_INT_MAX)] as $pagination) {
+            $this->assertLessThanOrEqual(intdiv(PHP_INT_MAX, $pagination->itemsPerPage), $pagination->page);
+            $this->assertGreaterThan(1_000_000_000, $pagination->page);
+        }
+    }
 }

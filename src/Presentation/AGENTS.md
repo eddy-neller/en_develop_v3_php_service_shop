@@ -88,7 +88,7 @@ src/Presentation/
 - `shortName` sur `#[ApiResource]`, `name` stable sur chaque `Operation`.
 - UUID : `App\Presentation\RouteRequirements::UUID` pour les paramètres `{id}`.
 - **Variable d'URI ≠ identifiant de la ressource** : si l'`uriTemplate` a une variable qui ne correspond pas à l'identifiant (ex. `/cart/items/{productId}` sur `ShopCart` identifié par `id`), API Platform génère par défaut une `uriVariable` nommée `id` → `InvalidIdentifierException` → **404 « Invalid uri variables »**. Déclarer alors explicitement : `uriVariables: ['productId' => new Link(fromClass: SelfResource::class, identifiers: ['productId'])]`. La propriété (`productId`) n'existant pas sur la ressource, aucune transformation n'est tentée et la valeur brute (string) arrive dans le Processor/Provider. Ajouter aussi `read: false` quand l'opération n'a ni `provider` ni `stateOptions` (cible résolue par le Processor, ex. via le client courant).
-- Endpoints sécurisés : `security` + OpenAPI `security: [['ApiKeyAuth' => []]]`.
+- Endpoints sécurisés : `security` + OpenAPI `security: [['JWT' => []]]`.
 - Pagination : `PaginatedCollectionProvider` → attributs Request `_total_items` / `_total_pages` → `PaginationHeaderListener` produit `X-Total-Count` / `X-Total-Pages`. **Ne pas recalculer/poser manuellement** ces headers.
 - Pas d'endpoints hors API Platform si `ApiResource` + `Provider/Processor` suffit.
   - **Seule exception : `GET /health`** (`Shared/Controller/HealthController`), contrôleur Symfony.

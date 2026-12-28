@@ -115,7 +115,7 @@ Les tests de commande reflètent ce découpage : une erreur de validation pure a
 
 ### Aucune logique métier dans l'Application
 
-Calculs de montants/totaux, conversions d'unités monétaires (euros↔cents), arithmétique sur prix/quantités, décisions métier (ex. « quantité 0 ⇒ retirer la ligne ») appartiennent au **Domain** (VOs `Money`, méthodes d'agrégat). Cela vaut pour les handlers, les **services applicatifs** et les **factories de read model**.
+Calculs de montants/totaux, conversions d'unités monétaires (euros↔cents), arithmétique sur prix/quantités, décisions métier (ex. « ajouter un produit déjà au panier ⇒ augmenter sa ligne ») appartiennent au **Domain** (VOs `Money`, méthodes d'agrégat). Cela vaut pour les handlers, les **services applicatifs** et les **factories de read model**.
 
 > **Application = orchestration, Domain = règles métier.**
 > Un handler charge l'agrégat, appelle une méthode métier (`Cart::changeLineQuantity()`, `Money::fromEuros()`, …) et persiste — il ne calcule ni ne décide lui-même.

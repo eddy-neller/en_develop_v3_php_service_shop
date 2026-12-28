@@ -50,7 +50,7 @@ final class CustomerTest extends BaseTest
     {
         $assertions = [
             BaseTest::ASSERTION_TYPE['SERIALIZATION'] => [
-                'hasKey' => ['id', 'userAccountId', 'status', 'createdAt'],
+                'hasKey' => ['id', 'userAccountId', 'status', 'accountDeleted', 'createdAt'],
                 'hasNotKey' => ['nbAddress', 'addresses', 'updatedAt'],
             ],
         ];
@@ -220,9 +220,9 @@ final class CustomerTest extends BaseTest
             [
                 'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
                 'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::ACTIVE],
+                'json' => ['status' => 3],
             ],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'status: Only disabling a customer is allowed.'],
+            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'status: The status must be 1 (active) or 2 (disabled).'],
         ];
     }
 
@@ -283,6 +283,53 @@ final class CustomerTest extends BaseTest
             // Le message metier, pas un « Access Denied » : le refus vient bien de la regle.
             'message' => 'Customer is disabled.',
         ]);
+    }
+
+    public function testReactivatedCustomerGetsAccessToMeOperationsBack(): void
+    {
+        foreach ([CustomerStatus::DISABLED, CustomerStatus::ACTIVE] as $status) {
+            $this->testSuccess(
+                Request::METHOD_PATCH,
+                $this->iri,
+                $this->patchStatus($status),
+                Response::HTTP_OK,
+                [BaseTest::ASSERTION_TYPE['EQUAL'] => ['status' => $status, 'accountDeleted' => false]],
+            );
+        }
+
+        $this->testSuccess(
+            Request::METHOD_GET,
+            self::URL_API . 'shop/me/cart',
+            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER']],
+            Response::HTTP_OK,
+        );
+    }
+
+    public function testCustomerOfADeletedAccountCannotBeReactivated(): void
+    {
+        $customer = $this->getInstance(Customer::class, [
+            'userAccountId' => $this->userIdOf($this->userMember),
+        ]);
+        self::assertInstanceOf(Customer::class, $customer);
+        $customer->status = CustomerStatus::DISABLED;
+        $customer->accountDeleted = true;
+        $this->getManager()->flush();
+
+        $this->testException(Request::METHOD_PATCH, $this->iri, $this->patchStatus(CustomerStatus::ACTIVE), [
+            'class' => ClientExceptionInterface::class,
+            'code' => Response::HTTP_CONFLICT,
+            'message' => 'The user account of this customer was deleted: it cannot be reactivated.',
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function patchStatus(int $status): array
+    {
+        return [
+            'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
+            'headers' => ['Content-Type' => 'application/merge-patch+json'],
+            'json' => ['status' => $status],
+        ];
     }
 
     public static function provideCustomerNotFoundException(): Generator

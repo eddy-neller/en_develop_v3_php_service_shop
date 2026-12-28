@@ -74,6 +74,7 @@ final class DisableCustomerForAccountTest extends TestCase
         $this->handler->handle(new DisableCustomerForAccountCommand(self::ACCOUNT_ID));
 
         self::assertTrue($customer->getStatus()->isDisabled());
+        self::assertTrue($customer->isAccountDeleted());
         self::assertCount(1, $this->publishedEvents);
         self::assertInstanceOf(CustomerDisabledEvent::class, $this->publishedEvents[0]);
     }
@@ -99,20 +100,37 @@ final class DisableCustomerForAccountTest extends TestCase
         self::assertSame(self::TOMBSTONE_ID, $saved->getId()->toString());
         self::assertSame(self::ACCOUNT_ID, $saved->getUserAccountId()?->toString());
         self::assertTrue($saved->getStatus()->isDisabled());
+        self::assertTrue($saved->isAccountDeleted());
 
         self::assertCount(2, $this->publishedEvents);
         self::assertInstanceOf(CustomerCreatedEvent::class, $this->publishedEvents[0]);
         self::assertInstanceOf(CustomerDisabledEvent::class, $this->publishedEvents[1]);
     }
 
+    /** Sinon un administrateur pourrait reactiver le client d'un compte qui n'existe plus. */
+    public function testItRemembersTheDeletionOfAnAlreadyDisabledCustomer(): void
+    {
+        $customer = $this->anActiveCustomer();
+        $customer->disable(new DateTimeImmutable('2025-01-01 12:00:00'));
+        $customer->clearDomainEvents();
+
+        $this->repository->expects($this->once())->method('findByUserAccountId')->willReturn($customer);
+        $this->repository->expects($this->once())->method('save')->with($customer);
+
+        $this->handler->handle(new DisableCustomerForAccountCommand(self::ACCOUNT_ID));
+
+        self::assertTrue($customer->isAccountDeleted());
+        self::assertSame([], $this->publishedEvents);
+    }
+
     /**
      * Livraison au-moins-une-fois : le second passage ne doit rien ecrire, donc ne pas
      * incrementer le verrou optimiste ni republier d'evenement.
      */
-    public function testItDoesNothingWhenTheCustomerIsAlreadyDisabled(): void
+    public function testItDoesNothingWhenTheDeletionIsAlreadyKnown(): void
     {
         $customer = $this->anActiveCustomer();
-        $customer->disable(new DateTimeImmutable('2025-01-01 12:00:00'));
+        $customer->markAccountDeleted(new DateTimeImmutable('2025-01-01 12:00:00'));
         $customer->clearDomainEvents();
 
         $this->repository->expects($this->once())->method('findByUserAccountId')->willReturn($customer);

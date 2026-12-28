@@ -6,8 +6,10 @@ namespace App\Presentation\Customer\State\Customer;
 
 use ApiPlatform\Metadata\Operation;
 use ApiPlatform\State\ProcessorInterface;
+use App\Application\Customer\UseCase\Command\ActivateCustomer\ActivateCustomerCommand;
 use App\Application\Customer\UseCase\Command\DisableCustomer\DisableCustomerCommand;
 use App\Application\Shared\CQRS\Command\CommandBusInterface;
+use App\Domain\Customer\ValueObject\CustomerStatus;
 use App\Presentation\Customer\ApiResource\CustomerResource;
 use App\Presentation\Customer\Dto\CustomerPatchInput;
 use App\Presentation\Customer\Presenter\CustomerResourcePresenter;
@@ -34,7 +36,11 @@ final readonly class CustomerPatchProcessor implements ProcessorInterface
             throw new LogicException(PresentationErrorCode::INVALID_INPUT->value);
         }
 
-        $output = $this->commandBus->dispatch(new DisableCustomerCommand($customerId));
+        $output = $this->commandBus->dispatch(match ($data->status) {
+            CustomerStatus::ACTIVE => new ActivateCustomerCommand($customerId),
+            CustomerStatus::DISABLED => new DisableCustomerCommand($customerId),
+            default => throw new LogicException(PresentationErrorCode::INVALID_INPUT->value),
+        });
 
         return $this->customerResourcePresenter->toSummaryResource($output);
     }

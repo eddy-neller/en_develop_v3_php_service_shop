@@ -51,4 +51,5 @@
 'Slug cannot be empty.': 'Le slug ne peut pas être vide.'
 'Slug format is invalid.': 'Le format du slug est invalide.'
 'The resource was modified concurrently, please retry.': 'La ressource a été modifiée entre-temps, veuillez réessayer.'
+'The user account of this customer was deleted: it cannot be reactivated.': 'Le compte de ce client a été supprimé : il ne peut plus être réactivé.'
 'Unsupported status: %value%.': 'Statut non pris en charge : %value%.'

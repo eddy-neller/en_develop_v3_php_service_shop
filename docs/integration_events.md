@@ -28,7 +28,7 @@ publication SNS, côté émetteur, est en place et décrite dans
 |---|---|
 | `identity.user.registered` | provisionner le client du compte |
 | `identity.user.created_by_admin` | la même — le shop a besoin du même client |
-| `identity.user.deleted` | désactiver le client, ou poser une pierre tombale |
+| `identity.user.deleted` | désactiver le client définitivement (`accountDeleted`), ou poser une pierre tombale |
 
 **Aucune donnée personnelle n'y circule, sauf le pseudo** (`username`, sur les créations et le
 renommage). Le shop l'ignore : il ne lit que l'identifiant du compte, et ne connaît ni l'e-mail ni
@@ -223,7 +223,7 @@ cd ../service_shop && make bash-db
 
 # 2. Redélivrance du MÊME `id` : acquittée sans « Dispatching command » dans les logs
 # 3. Commutativité : publier `deleted` puis `registered` pour un compte jamais provisionné
-#    -> un seul client, `status` 2 (desactive), `version` 1 — la pierre tombale n'est pas ressuscitee
+#    -> un seul client, `status` 2 (desactive), `accountDeleted` true, `version` 1 — la pierre tombale n'est pas ressuscitee
 # 4. Type inconnu (`identity.user.renamed`) -> WARNING « Unsupported integration event acknowledged »
 # 5. Corps invalide (`{"id": "casse`) -> `critical` « Removing from transport », le worker garde son
 #    PID, file et DLQ a zero (make queues), et le corps COMPLET est dans `failed_user_events` :

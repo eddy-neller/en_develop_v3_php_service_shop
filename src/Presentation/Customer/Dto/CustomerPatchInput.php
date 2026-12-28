@@ -13,8 +13,8 @@ final class CustomerPatchInput
     #[Groups(['shop_customer:write'])]
     #[Assert\NotNull]
     #[Assert\Choice(
-        choices: [CustomerStatus::DISABLED],
-        message: 'Only disabling a customer is allowed.'
+        choices: [CustomerStatus::ACTIVE, CustomerStatus::DISABLED],
+        message: 'The status must be 1 (active) or 2 (disabled).'
     )]
     public ?int $status = null;
 }

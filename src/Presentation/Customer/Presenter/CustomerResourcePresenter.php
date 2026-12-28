@@ -42,6 +42,7 @@ final readonly class CustomerResourcePresenter
         $resource->id = $customer->id;
         $resource->userAccountId = $customer->userAccountId ?? '';
         $resource->status = $customer->status;
+        $resource->accountDeleted = $customer->accountDeleted;
         $resource->createdAt = $customer->createdAt;
         $resource->updatedAt = $customer->updatedAt;
 

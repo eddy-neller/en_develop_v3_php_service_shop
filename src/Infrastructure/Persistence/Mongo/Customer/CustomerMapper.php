@@ -29,6 +29,7 @@ final readonly class CustomerMapper
                 ? null
                 : UserAccountId::fromString($document->userAccountId),
             addresses: $addresses,
+            accountDeleted: $document->accountDeleted,
         );
     }
 
@@ -51,6 +52,7 @@ final readonly class CustomerMapper
 
         $document->userAccountId = $customer->getUserAccountId()?->toString();
         $document->status = $customer->getStatus()->toInt();
+        $document->accountDeleted = $customer->isAccountDeleted();
         $document->createdAt = $customer->getCreatedAt();
         $document->updatedAt = $customer->getUpdatedAt();
 

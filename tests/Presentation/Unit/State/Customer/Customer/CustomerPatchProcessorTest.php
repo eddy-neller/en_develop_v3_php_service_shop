@@ -6,10 +6,12 @@ namespace App\Tests\Presentation\Unit\State\Customer\Customer;
 
 use ApiPlatform\Metadata\Operation;
 use App\Application\Customer\ReadModel\CustomerItem;
+use App\Application\Customer\UseCase\Command\ActivateCustomer\ActivateCustomerCommand;
 use App\Application\Customer\UseCase\Command\DisableCustomer\DisableCustomerCommand;
 use App\Application\Shared\CQRS\Command\CommandBusInterface;
 use App\Domain\Customer\Model\Customer;
 use App\Domain\Customer\ValueObject\CustomerId;
+use App\Domain\Customer\ValueObject\CustomerStatus;
 use App\Domain\Customer\ValueObject\UserAccountId;
 use App\Presentation\Customer\Dto\CustomerPatchInput;
 use App\Presentation\Customer\Presenter\AddressResourcePresenter;
@@ -17,7 +19,9 @@ use App\Presentation\Customer\Presenter\CustomerResourcePresenter;
 use App\Presentation\Customer\State\Customer\CustomerPatchProcessor;
 use App\Presentation\Shared\State\PresentationErrorCode;
 use DateTimeImmutable;
+use Generator;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -42,7 +46,16 @@ final class CustomerPatchProcessorTest extends TestCase
         );
     }
 
-    public function testProcessWithValidPayloadDispatchesDisableAndReturnsResource(): void
+    /** @return Generator<string, array{int, class-string}> */
+    public static function provideStatus(): Generator
+    {
+        yield 'disable' => [CustomerStatus::DISABLED, DisableCustomerCommand::class];
+        yield 'reactivate' => [CustomerStatus::ACTIVE, ActivateCustomerCommand::class];
+    }
+
+    /** @param class-string $expectedCommand */
+    #[DataProvider('provideStatus')]
+    public function testProcessDispatchesTheCommandOfTheStatusAndReturnsResource(int $status, string $expectedCommand): void
     {
         $rawId = '550e8400-e29b-41d4-a716-446655440710';
         $expectedCustomerId = CustomerId::fromString($rawId);
@@ -52,12 +65,12 @@ final class CustomerPatchProcessorTest extends TestCase
             userAccountId: UserAccountId::fromString('550e8400-e29b-41d4-a716-446655440711'),
         );
         $data = new CustomerPatchInput();
-        $data->status = 2;
+        $data->status = $status;
 
         $this->commandBus->expects($this->once())
             ->method('dispatch')
-            ->willReturnCallback(function ($command) use ($expectedCustomerId, $customer): CustomerItem {
-                $this->assertInstanceOf(DisableCustomerCommand::class, $command);
+            ->willReturnCallback(function (ActivateCustomerCommand|DisableCustomerCommand $command) use ($expectedCommand, $expectedCustomerId, $customer): CustomerItem {
+                $this->assertInstanceOf($expectedCommand, $command);
                 $this->assertSame($expectedCustomerId->toString(), $command->customerId);
 
                 return CustomerItem::fromCustomer($customer);
@@ -78,6 +91,18 @@ final class CustomerPatchProcessorTest extends TestCase
         $this->expectExceptionMessage(PresentationErrorCode::INVALID_INPUT->value);
 
         $this->processor->process(null, $this->operation, ['id' => '550e8400-e29b-41d4-a716-446655440710']);
+    }
+
+    /** La validation l'arrete avant ; le processor ne doit pas pour autant en deviner le sens. */
+    public function testProcessThrowsLogicExceptionWhenStatusIsMissing(): void
+    {
+        $this->commandBus->expects($this->never())
+            ->method('dispatch');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage(PresentationErrorCode::INVALID_INPUT->value);
+
+        $this->processor->process(new CustomerPatchInput(), $this->operation, ['id' => '550e8400-e29b-41d4-a716-446655440710']);
     }
 
     public function testProcessThrowsLogicExceptionWhenIdMissing(): void

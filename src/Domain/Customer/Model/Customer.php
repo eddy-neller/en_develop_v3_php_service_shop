@@ -13,6 +13,7 @@ use App\Domain\Customer\Event\Customer\CustomerCreatedEvent;
 use App\Domain\Customer\Event\Customer\CustomerDisabledEvent;
 use App\Domain\Customer\Exception\AddressLimitReachedException;
 use App\Domain\Customer\Exception\AddressNotFoundException;
+use App\Domain\Customer\Exception\CustomerAccountDeletedException;
 use App\Domain\Customer\Exception\CustomerDisabledException;
 use App\Domain\Customer\Exception\CustomerWithoutAccountException;
 use App\Domain\Customer\ValueObject\AddressId;
@@ -42,6 +43,7 @@ final class Customer
         private ?UserAccountId $userAccountId,
         private CustomerStatus $status,
         private array $addresses,
+        private bool $accountDeleted,
         private DateTimeImmutable $createdAt,
         private DateTimeImmutable $updatedAt,
     ) {
@@ -57,6 +59,7 @@ final class Customer
             userAccountId: $userAccountId,
             status: CustomerStatus::active(),
             addresses: [],
+            accountDeleted: false,
             createdAt: $now,
             updatedAt: $now,
         );
@@ -68,7 +71,7 @@ final class Customer
 
     /**
      * Verifie ce que MongoDB ne sait pas garantir : a qui sont les adresses, et laquelle est celle
-     * par defaut. Le plafond `MAX_ADDRESSES` n'y est **pas** verifie, et c'est voulu : le baisser
+     * par defaut ; et qu'un client dont le compte est supprime est bien desactive. Le plafond `MAX_ADDRESSES` n'y est **pas** verifie, et c'est voulu : le baisser
      * rendrait illisibles les clients qui le depassent deja.
      *
      * @param list<Address> $addresses
@@ -82,28 +85,33 @@ final class Customer
         DateTimeImmutable $updatedAt,
         ?UserAccountId $userAccountId = null,
         array $addresses = [],
+        bool $accountDeleted = false,
     ): self {
         self::assertAddressesBelongTo($id, $addresses);
         self::assertExactlyOneDefaultAddress($id, $addresses);
+        self::assertDeletedAccountIsDisabled($id, $status, $accountDeleted);
 
         return new self(
             id: $id,
             userAccountId: $userAccountId,
             status: $status,
             addresses: $addresses,
+            accountDeleted: $accountDeleted,
             createdAt: $createdAt,
             updatedAt: $updatedAt,
         );
     }
 
     /**
-     * Sort tot si le client est deja actif.
+     * Un administrateur revient sur une desactivation. Refuse si le compte n'existe plus : personne
+     * ne pourrait se servir de ce client.
      *
-     * Une garde de transition est necessaire : un evenement en decoule. Sans elle, chaque nouvelle
-     * tentative du relais de provisionnement en republierait un.
+     * Sort tot si le client est deja actif : reactiver deux fois ne republie pas l'evenement.
      */
     public function activate(DateTimeImmutable $now): void
     {
+        $this->assertAccountNotDeleted();
+
         if ($this->status->isActive()) {
             return;
         }
@@ -131,6 +139,23 @@ final class Customer
         $this->touch($now);
 
         $this->recordEvent(new CustomerDisabledEvent($this->id, $this->userAccountId, $now));
+    }
+
+    /**
+     * Le compte n'existe plus chez son emetteur : le client est desactive, et le reste.
+     *
+     * Le fait se retient meme si un administrateur l'avait deja desactive, sinon il pourrait le
+     * reactiver ensuite. Dans ce cas aucun evenement ne part : pour ses lectures, rien ne change.
+     */
+    public function markAccountDeleted(DateTimeImmutable $now): void
+    {
+        if ($this->accountDeleted) {
+            return;
+        }
+
+        $this->disable($now);
+        $this->accountDeleted = true;
+        $this->touch($now);
     }
 
     /**
@@ -312,6 +337,11 @@ final class Customer
         return $this->status;
     }
 
+    public function isAccountDeleted(): bool
+    {
+        return $this->accountDeleted;
+    }
+
     public function getCreatedAt(): DateTimeImmutable
     {
         return $this->createdAt;
@@ -343,6 +373,20 @@ final class Customer
 
         if ([] !== $addresses && 1 !== $defaults) {
             throw new LogicException(sprintf('Customer "%s" must have exactly one default address, %d found.', $id->toString(), $defaults));
+        }
+    }
+
+    private static function assertDeletedAccountIsDisabled(CustomerId $id, CustomerStatus $status, bool $accountDeleted): void
+    {
+        if ($accountDeleted && !$status->isDisabled()) {
+            throw new LogicException(sprintf('Customer "%s" is active but its account was deleted.', $id->toString()));
+        }
+    }
+
+    private function assertAccountNotDeleted(): void
+    {
+        if ($this->accountDeleted) {
+            throw new CustomerAccountDeletedException();
         }
     }
 

@@ -37,6 +37,8 @@ use Symfony\Component\Serializer\Attribute\Groups;
             uriTemplate: '/customers/{id}',
             requirements: ['id' => RouteRequirements::UUID],
             openapi: new Model\Operation(
+                summary: 'Disables or reactivates a customer.',
+                description: '`status` is 1 (active) or 2 (disabled). A customer whose user account was deleted (`accountDeleted`) cannot be reactivated (409).',
                 security: [['JWT' => []]]
             ),
             input: CustomerPatchInput::class,
@@ -80,6 +82,10 @@ final class CustomerResource
 
     #[Groups(['shop_customer:read'])]
     public int $status = CustomerStatus::ACTIVE;
+
+    /** Compte supprime chez son emetteur : le client est desactive, et ne se reactive plus. */
+    #[Groups(['shop_customer:read'])]
+    public bool $accountDeleted = false;
 
     #[Groups(['shop_customer:item:read'])]
     public int $nbAddress = 0;

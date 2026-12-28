@@ -53,6 +53,10 @@ class CustomerDocument
     #[MongoDB\Field(type: 'int')]
     public int $status = 1;
 
+    /** Absent des documents anterieurs a ce champ : ils se lisent alors `false`. */
+    #[MongoDB\Field(type: 'bool')]
+    public bool $accountDeleted = false;
+
     /** @var Collection<int, AddressEmbeddedDocument> */
     #[MongoDB\EmbedMany(targetDocument: AddressEmbeddedDocument::class)]
     public Collection $addresses;

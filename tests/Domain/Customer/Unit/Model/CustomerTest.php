@@ -13,6 +13,7 @@ use App\Domain\Customer\Event\Customer\CustomerCreatedEvent;
 use App\Domain\Customer\Event\Customer\CustomerDisabledEvent;
 use App\Domain\Customer\Exception\AddressLimitReachedException;
 use App\Domain\Customer\Exception\AddressNotFoundException;
+use App\Domain\Customer\Exception\CustomerAccountDeletedException;
 use App\Domain\Customer\Exception\CustomerDisabledException;
 use App\Domain\Customer\Exception\CustomerWithoutAccountException;
 use App\Domain\Customer\Model\Address;
@@ -176,6 +177,72 @@ final class CustomerTest extends TestCase
 
         self::assertSame([], $customer->releaseEvents());
         self::assertSame($untouched, $customer->getUpdatedAt());
+    }
+
+    public function testADeletedAccountDisablesTheCustomerAndRecordsTheEvent(): void
+    {
+        $customer = $this->aCustomer(new DateTimeImmutable('2025-01-01 10:00:00'));
+        $customer->clearDomainEvents();
+
+        $deletedAt = new DateTimeImmutable('2025-01-02 10:00:00');
+        $customer->markAccountDeleted($deletedAt);
+
+        self::assertTrue($customer->isAccountDeleted());
+        self::assertTrue($customer->getStatus()->isDisabled());
+        self::assertSame($deletedAt, $customer->getUpdatedAt());
+
+        $events = $customer->releaseEvents();
+        self::assertCount(1, $events);
+        self::assertInstanceOf(CustomerDisabledEvent::class, $events[0]);
+    }
+
+    public function testADeletedAccountIsRememberedOnceAndWithoutEventWhenTheCustomerWasAlreadyDisabled(): void
+    {
+        $customer = $this->aCustomer(new DateTimeImmutable('2025-01-01 10:00:00'));
+        $customer->disable(new DateTimeImmutable('2025-01-02 10:00:00'));
+        $customer->clearDomainEvents();
+
+        $deletedAt = new DateTimeImmutable('2025-01-03 10:00:00');
+        $customer->markAccountDeleted($deletedAt);
+        $customer->markAccountDeleted(new DateTimeImmutable('2025-01-04 10:00:00'));
+
+        self::assertTrue($customer->isAccountDeleted());
+        self::assertSame($deletedAt, $customer->getUpdatedAt());
+        self::assertSame([], $customer->releaseEvents());
+    }
+
+    public function testActivateRefusesACustomerWhoseAccountWasDeleted(): void
+    {
+        $customer = $this->aCustomer(new DateTimeImmutable('2025-01-01 10:00:00'));
+        $customer->markAccountDeleted(new DateTimeImmutable('2025-01-02 10:00:00'));
+        $customer->clearDomainEvents();
+
+        try {
+            $customer->activate(new DateTimeImmutable('2025-01-03 10:00:00'));
+            self::fail('A customer without its account must not be reactivated.');
+        } catch (CustomerAccountDeletedException $exception) {
+            self::assertSame('The user account of this customer was deleted: it cannot be reactivated.', $exception->getMessage());
+        }
+
+        self::assertTrue($customer->getStatus()->isDisabled());
+        self::assertSame([], $customer->releaseEvents());
+    }
+
+    public function testReconstituteRefusesAnActiveCustomerWhoseAccountWasDeleted(): void
+    {
+        $now = new DateTimeImmutable('2025-01-01 10:00:00');
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage('is active but its account was deleted.');
+
+        Customer::reconstitute(
+            id: CustomerId::fromString(self::CUSTOMER_ID),
+            status: CustomerStatus::active(),
+            createdAt: $now,
+            updatedAt: $now,
+            userAccountId: UserAccountId::fromString(self::ACCOUNT_ID),
+            accountDeleted: true,
+        );
     }
 
     public function testReconstituteRestoresStatusAndAddressesWithoutRecordingAnything(): void

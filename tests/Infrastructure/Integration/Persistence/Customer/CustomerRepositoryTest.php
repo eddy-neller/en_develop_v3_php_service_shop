@@ -218,6 +218,36 @@ final class CustomerRepositoryTest extends MongoPersistenceTestCase
         self::assertNull($reloaded->getUserAccountId());
     }
 
+    public function testADeletedAccountSurvivesTheRoundTrip(): void
+    {
+        $customer = $this->aCustomer();
+        $customer->markAccountDeleted(new DateTimeImmutable('2025-01-02 10:00:00'));
+
+        $this->transactional->transactional(function () use ($customer): void {
+            $this->customers->save($customer);
+        });
+        $this->documentManager->clear();
+
+        self::assertTrue($this->customers->findById($customer->getId())?->isAccountDeleted());
+    }
+
+    /** Les documents ecrits avant ce champ ne l'ont pas : ils doivent rester lisibles. */
+    public function testADocumentWithoutTheAccountDeletedFieldIsReadAsNotDeleted(): void
+    {
+        $customer = $this->aCustomer();
+        $this->transactional->transactional(function () use ($customer): void {
+            $this->customers->save($customer);
+        });
+        $this->documentManager->clear();
+        $this->database()->selectCollection('customer')->updateOne(
+            ['_id' => $customer->getId()->toString()],
+            ['$unset' => ['accountDeleted' => '']],
+        );
+
+        self::assertSame(1, $this->countIn('customer', ['accountDeleted' => ['$exists' => false]]));
+        self::assertFalse($this->customers->findById($customer->getId())?->isAccountDeleted());
+    }
+
     /**
      * Le tri par `username` a disparu avec le compte, parti dans un autre service : il est ignore,
      * et les tris suivants s'appliquent.

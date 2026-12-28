@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Customer\UseCase\Command\ActivateCustomer;
+
+use App\Application\Customer\Port\CustomerRepositoryInterface;
+use App\Application\Customer\ReadModel\CustomerItem;
+use App\Application\Shared\CQRS\Command\CommandHandlerInterface;
+use App\Application\Shared\Port\ClockInterface;
+use App\Application\Shared\Port\DomainEventBusInterface;
+use App\Application\Shared\Port\TransactionalInterface;
+use App\Domain\Customer\Exception\CustomerNotFoundException;
+use App\Domain\Customer\Model\Customer;
+use App\Domain\Customer\ValueObject\CustomerId;
+
+final readonly class ActivateCustomerCommandHandler implements CommandHandlerInterface
+{
+    public function __construct(
+        private CustomerRepositoryInterface $repository,
+        private ClockInterface $clock,
+        private TransactionalInterface $transactional,
+        private DomainEventBusInterface $eventBus,
+    ) {
+    }
+
+    public function handle(ActivateCustomerCommand $command): CustomerItem
+    {
+        $customerId = CustomerId::fromString($command->customerId);
+
+        $customer = $this->transactional->transactional(function () use ($customerId): Customer {
+            $customer = $this->repository->findById($customerId) ?? throw new CustomerNotFoundException();
+
+            $customer->activate($this->clock->now());
+
+            $this->repository->save($customer);
+            $this->eventBus->publishAll($customer->releaseEvents());
+
+            return $customer;
+        });
+
+        return CustomerItem::fromCustomer($customer);
+    }
+}

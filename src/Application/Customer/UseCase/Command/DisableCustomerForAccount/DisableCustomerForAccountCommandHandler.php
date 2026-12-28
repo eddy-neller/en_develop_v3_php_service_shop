@@ -19,9 +19,11 @@ use App\Domain\Customer\ValueObject\UserAccountId;
  * au-moins-une-fois et sans ordre garanti, donc ce message peut arriver **avant** celui qui
  * annonce la creation du compte — ou deux fois.
  *
- * Trois situations, une seule issue :
+ * Quatre situations, une seule issue, un client desactive qu'un administrateur ne peut plus
+ * reactiver :
  * - client actif : il est desactive, un `CustomerDisabledEvent` est publie ;
- * - client deja desactive : rien, pas meme une ecriture. Republier l'evenement reinvaliderait
+ * - client desactive par un administrateur : la suppression du compte est retenue, sans evenement ;
+ * - suppression deja connue : rien, pas meme une ecriture. Republier l'evenement reinvaliderait
  *   des caches pour rien, et le verrou optimiste du document n'a pas a etre incremente ;
  * - **aucun client : on en cree un, deja desactive.** C'est la pierre tombale, et c'est elle qui
  *   rend l'ordre des messages indifferent : le provisionnement arrive ensuite la trouve et
@@ -49,7 +51,7 @@ final readonly class DisableCustomerForAccountCommandHandler implements CommandH
             $now = $this->clock->now();
             $customer = $this->repository->findByUserAccountId($userAccountId);
 
-            if (null !== $customer && $customer->getStatus()->isDisabled()) {
+            if (null !== $customer && $customer->isAccountDeleted()) {
                 return;
             }
 
@@ -59,7 +61,7 @@ final readonly class DisableCustomerForAccountCommandHandler implements CommandH
                 userAccountId: $userAccountId,
             );
 
-            $customer->disable($now);
+            $customer->markAccountDeleted($now);
 
             $this->repository->save($customer);
             $this->eventBus->publishAll($customer->releaseEvents());

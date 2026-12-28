@@ -43,7 +43,7 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
 
         $this->transactional->transactional(
             function () use ($categoryId, $parentId, $command, $title, $slug, $description): void {
-                $this->updateCategory($categoryId, $parentId, $command->parentProvided, $title, $slug, $description);
+                $this->updateCategory($command, $categoryId, $parentId, $title, $slug, $description);
             },
         );
 
@@ -60,9 +60,9 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
     }
 
     private function updateCategory(
+        UpdateCategoryByAdminCommand $command,
         CategoryId $categoryId,
         ?CategoryId $parentId,
-        bool $parentProvided,
         ?CategoryTitle $title,
         ?Slug $slug,
         ?CategoryDescription $description,
@@ -80,7 +80,7 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
             }
         }
 
-        if ($parentProvided && null !== $parentId && null === $this->repository->findById($parentId)) {
+        if ($command->parentProvided && null !== $parentId && null === $this->repository->findById($parentId)) {
             throw new CategoryNotFoundException('Parent category not found.');
         }
 
@@ -90,11 +90,11 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
             $category->rename($title, $slug, $now);
         }
 
-        if (null !== $description) {
+        if ($command->descriptionProvided) {
             $category->describe($description, $now);
         }
 
-        if ($parentProvided) {
+        if ($command->parentProvided) {
             $parentIsDescendant = null !== $parentId && $this->repository->isDescendantOf($parentId, $categoryId);
             $category->moveTo($parentId, $parentIsDescendant, $now);
         }

@@ -77,6 +77,7 @@ final class UpdateCategoryByAdminTest extends TestCase
             description: 'New description',
             parentId: $parentId->toString(),
             parentProvided: true,
+            descriptionProvided: true,
         );
 
         $this->repository->expects($this->exactly(2))
@@ -180,6 +181,32 @@ final class UpdateCategoryByAdminTest extends TestCase
         $this->assertSame('New title', $category->getTitle()->toString());
         $this->assertSame('new-title', $category->getSlug()->toString());
         $this->assertSame($description, $category->getDescription());
+    }
+
+    public function testHandleClearsTheDescriptionWhenItIsProvidedAsNull(): void
+    {
+        $categoryId = CategoryId::fromString(self::CATEGORY_ID);
+        $category = $this->createCategory($categoryId, 'Title', 'title', CategoryDescription::fromString('Existing description'));
+
+        $this->repository->expects($this->once())->method('findById')->with($categoryId)->willReturn($category);
+        $this->repository->expects($this->once())->method('save')->with($category);
+        $this->repository->expects($this->once())->method('findTreeById')->with($categoryId)
+            ->willReturn(['category' => $category, 'parent' => null, 'children' => []]);
+        $this->clock->expects($this->once())->method('now')->willReturn(new DateTimeImmutable('2024-02-01 12:00:00'));
+        $this->slugGenerator->expects($this->never())->method('generate');
+        $this->transactional->expects($this->once())->method('transactional')
+            ->willReturnCallback(static fn (callable $callback) => $callback());
+
+        $output = $this->handler->handle(new UpdateCategoryByAdminCommand(
+            categoryId: $categoryId->toString(),
+            title: null,
+            description: null,
+            parentId: null,
+            descriptionProvided: true,
+        ));
+
+        $this->assertNull($output->description);
+        $this->assertNull($category->getDescription());
     }
 
     public function testHandleThrowsWhenCategoryNotFound(): void

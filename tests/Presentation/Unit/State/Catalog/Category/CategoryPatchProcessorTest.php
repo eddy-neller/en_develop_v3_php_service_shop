@@ -61,6 +61,7 @@ final class CategoryPatchProcessorTest extends TestCase
                 $this->assertInstanceOf(UpdateCategoryByAdminCommand::class, $command);
                 $this->assertSame($input->title, $command->title);
                 $this->assertSame($input->description, $command->description);
+                $this->assertTrue($command->descriptionProvided);
                 $this->assertSame($categoryId, $command->categoryId);
                 $this->assertSame($input->parent->id, $command->parentId);
                 $this->assertTrue($command->parentProvided);
@@ -95,6 +96,26 @@ final class CategoryPatchProcessorTest extends TestCase
         $this->processor->process($input, $this->operation, ['id' => $categoryId]);
     }
 
+    public function testProcessPreservesAnExplicitDescriptionRemoval(): void
+    {
+        $input = new CategoryPatchInput();
+        $input->description = null;
+
+        $output = $this->createCategoryTree();
+
+        $this->commandBus->expects($this->once())
+            ->method('dispatch')
+            ->willReturnCallback(function ($command) use ($output): CategoryItem {
+                $this->assertInstanceOf(UpdateCategoryByAdminCommand::class, $command);
+                $this->assertNull($command->description);
+                $this->assertTrue($command->descriptionProvided);
+
+                return $output;
+            });
+
+        $this->processor->process($input, $this->operation, ['id' => '550e8400-e29b-41d4-a716-446655440000']);
+    }
+
     public function testProcessDoesNotMoveTheCategoryWhenParentIsOmitted(): void
     {
         $input = new CategoryPatchInput();
@@ -109,6 +130,8 @@ final class CategoryPatchProcessorTest extends TestCase
                 $this->assertInstanceOf(UpdateCategoryByAdminCommand::class, $command);
                 $this->assertNull($command->parentId);
                 $this->assertFalse($command->parentProvided);
+                $this->assertNull($command->description);
+                $this->assertFalse($command->descriptionProvided);
 
                 return $output;
             });

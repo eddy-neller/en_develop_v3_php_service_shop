@@ -41,12 +41,15 @@ final readonly class CategoryPatchProcessor implements ProcessorInterface
             $parentId = $data->parent->id;
         }
 
+        $descriptionProvided = (new ReflectionProperty($data, 'description'))->isInitialized($data);
+
         $command = new UpdateCategoryByAdminCommand(
             categoryId: $categoryId,
             title: $data->title,
-            description: $data->description,
+            description: $descriptionProvided ? $data->description : null,
             parentId: $parentId,
             parentProvided: $parentProvided,
+            descriptionProvided: $descriptionProvided,
         );
 
         $output = $this->commandBus->dispatch($command);

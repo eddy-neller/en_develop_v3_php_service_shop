@@ -19,6 +19,10 @@ final class CategoryPatchInput
     )]
     public ?string $title = null;
 
+    /**
+     * Sans valeur par defaut, expres, comme `parent` : non initialisee, elle dit que le champ etait
+     * absent du corps, la ou `null` demande d'effacer la description.
+     */
     #[Groups(['shop_category:write'])]
     #[Assert\Length(
         min: 2,
@@ -26,7 +30,7 @@ final class CategoryPatchInput
         minMessage: 'The description must be at least {{ limit }} characters long.',
         maxMessage: 'The description must be at most {{ limit }} characters long.'
     )]
-    public ?string $description = null;
+    public ?string $description;
 
     #[Groups(['shop_category:write'])]
     public ?CategoryResource $parent;

@@ -413,6 +413,29 @@ final class CategoryTest extends BaseTest
         );
     }
 
+    /**
+     * Merge Patch : un champ absent garde sa valeur, `null` l'efface.
+     */
+    public function testUpdateCategoryClearsTheDescriptionOnlyWhenItIsSentAsNull(): void
+    {
+        $steps = [
+            [['description' => 'Une description'], 'Une description'],
+            [['title' => 'Un autre titre'], 'Une description'],
+            [['description' => null], null],
+        ];
+
+        foreach ($steps as [$patch, $expected]) {
+            $response = $this->client->request(Request::METHOD_PATCH, (string) $this->iri, [
+                'auth_bearer' => $this->getToken($this->userAdmin),
+                'headers' => ['Accept' => 'application/json', 'Content-Type' => 'application/merge-patch+json'],
+                'json' => $patch,
+            ]);
+
+            self::assertResponseStatusCodeSame(Response::HTTP_OK);
+            self::assertSame($expected, $response->toArray()['description'] ?? null);
+        }
+    }
+
     public static function provideUpdateCategoryException(): Generator
     {
         yield 'No role' => [

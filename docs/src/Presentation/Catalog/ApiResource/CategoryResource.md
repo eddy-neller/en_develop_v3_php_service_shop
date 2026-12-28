@@ -80,7 +80,7 @@ Les processors ne manipulent pas les documents MongoDB. Ils extraient l'identifi
 
 `PATCH` ne lit pas l'element avant son processor (`read: false`). Sans cette option, API Platform tenterait d'utiliser son `ReadProvider` par defaut — absent depuis le retrait de l'ORM — et repondrait `404` avant l'execution de la commande. Le processor travaille a la place avec l'UUID de `$uriVariables` et le DTO deserialise.
 
-La semantique actuelle du `PATCH` est additive pour `description` : une valeur `null` est indistinguable d'un champ omis. Pour `parent`, cette distinction est conservee : un champ omis ne deplace pas la categorie, tandis que `"parent": null` la rattache a la racine. Un deplacement sous l'un de ses descendants est refuse.
+Pour `description` et `parent`, le `PATCH` distingue un champ omis d'une valeur `null` : omis, il ne change rien ; `"description": null` efface la description et `"parent": null` rattache la categorie a la racine. Pour `title`, obligatoire, `null` equivaut a un champ omis. Un deplacement sous l'un de ses descendants est refuse.
 
 `DELETE` declare `output: false`, ne deserialize aucun modele (`read: false`) et renvoie `204` pour une categorie vide et sans enfant. Sinon, l'agregat refuse l'operation avec un conflit `409` ; aucune suppression en cascade n'est effectuee.
 

@@ -42,6 +42,7 @@ use Symfony\Component\Serializer\Normalizer\AbstractObjectNormalizer;
             uriTemplate: '/categories/{id}',
             requirements: ['id' => RouteRequirements::UUID],
             openapi: new Model\Operation(
+                description: 'An absent field is left unchanged; `"description": null` removes the description, `"parent": null` moves the category to the root.',
                 security: [['JWT' => []]]
             ),
             security: "is_granted('ROLE_ADMIN')",

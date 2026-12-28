@@ -330,6 +330,20 @@ final class CartTest extends BaseTest
             ],
         ];
 
+        yield 'Missing quantity' => [
+            self::UNKNOWN_PRODUCT_ID,
+            [
+                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER'],
+                'headers' => ['Content-Type' => 'application/merge-patch+json'],
+                'body' => '{}',
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'message' => 'quantity: This value should not be null.',
+            ],
+        ];
+
         yield 'Zero quantity' => [
             self::UNKNOWN_PRODUCT_ID,
             [

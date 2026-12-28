@@ -10,6 +10,7 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class CartLinePatchInput
 {
     #[Groups(['shop_cart:write'])]
+    #[Assert\NotNull]
     #[Assert\Range(min: 1, max: 99)]
     public int $quantity;
 }

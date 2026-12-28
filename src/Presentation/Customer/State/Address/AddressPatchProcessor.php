@@ -14,6 +14,7 @@ use App\Presentation\Customer\Presenter\AddressResourcePresenter;
 use App\Presentation\Shared\State\CurrentCustomerResolver;
 use App\Presentation\Shared\State\PresentationErrorCode;
 use LogicException;
+use ReflectionProperty;
 
 final readonly class AddressPatchProcessor implements ProcessorInterface
 {
@@ -36,18 +37,21 @@ final readonly class AddressPatchProcessor implements ProcessorInterface
             throw new LogicException(PresentationErrorCode::INVALID_INPUT->value);
         }
 
+        $companyProvided = (new ReflectionProperty($data, 'company'))->isInitialized($data);
+
         $command = new UpdateAddressCommand(
             addressId: $addressId,
             ownerId: $this->customerResolver->resolve(),
             label: $data->name,
             firstname: $data->firstname,
             lastname: $data->lastname,
-            company: $data->company,
+            company: $companyProvided ? $data->company : null,
             street: $data->address,
             zipCode: $data->zip,
             city: $data->city,
             country: $data->country,
             phone: $data->phone,
+            companyProvided: $companyProvided,
         );
 
         $output = $this->commandBus->dispatch($command);

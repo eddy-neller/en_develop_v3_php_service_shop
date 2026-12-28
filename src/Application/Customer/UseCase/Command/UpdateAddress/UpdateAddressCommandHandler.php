@@ -16,7 +16,8 @@ use App\Domain\Customer\ValueObject\AddressId;
 use App\Domain\Customer\ValueObject\CustomerId;
 
 /**
- * Mise a jour partielle : un champ absent de la commande garde sa valeur actuelle.
+ * Mise a jour partielle : un champ absent de la commande garde sa valeur actuelle. La societe,
+ * facultative, peut aussi etre effacee (`UpdateAddressCommand::$companyProvided`).
  *
  * L'appartenance n'est plus verifiee par un `belongsTo()` apres coup : l'adresse est cherchee
  * **dans** le client, donc une adresse appartenant a quelqu'un d'autre est simplement
@@ -57,7 +58,7 @@ final readonly class UpdateAddressCommandHandler implements CommandHandlerInterf
                     country: $command->country ?? $current->getCountry(),
                     phone: $command->phone ?? $current->getPhone(),
                     now: $this->clock->now(),
-                    company: $command->company ?? $current->getCompany(),
+                    company: $command->companyProvided ? $command->company : $current->getCompany(),
                 );
 
                 $this->repository->save($customer);

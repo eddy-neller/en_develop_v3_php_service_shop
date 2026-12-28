@@ -94,6 +94,26 @@ final class UpdateAddressTest extends TestCase
     }
 
     /**
+     * `null` seul ne suffit pas a effacer : c'est `companyProvided` qui distingue une societe
+     * effacee d'une societe absente du PATCH.
+     */
+    public function testHandleClearsTheCompanyOnlyWhenItIsProvided(): void
+    {
+        $customer = $this->aCustomerWithAddresses(self::CUSTOMER_ID, self::ADDRESS_ID);
+
+        $this->transactional->expects($this->exactly(3))->method('transactional')
+            ->willReturnCallback(static fn (callable $callback) => $callback());
+        $this->repository->expects($this->exactly(3))->method('findById')->willReturn($customer);
+        $this->repository->expects($this->exactly(3))->method('save')->with($customer);
+        $this->clock->expects($this->exactly(3))->method('now')
+            ->willReturn(new DateTimeImmutable('2025-02-01 10:00:00'));
+
+        self::assertSame('Acme', $this->handler->handle($this->command(company: 'Acme', companyProvided: true))->company);
+        self::assertSame('Acme', $this->handler->handle($this->command(city: 'Lyon'))->company);
+        self::assertNull($this->handler->handle($this->command(companyProvided: true))->company);
+    }
+
+    /**
      * L'adresse d'autrui est **introuvable**, pas interdite : elle est cherchee dans le
      * client appelant, qui ne la contient pas. C'est ce qui remplace `ShopAddressVoter` et
      * fait passer la reponse de 403 a 404.
@@ -146,20 +166,25 @@ final class UpdateAddressTest extends TestCase
             ->willReturn(new DateTimeImmutable('2025-02-01 10:00:00'));
     }
 
-    private function command(?string $label = null, ?string $city = null): UpdateAddressCommand
-    {
+    private function command(
+        ?string $label = null,
+        ?string $city = null,
+        ?string $company = null,
+        bool $companyProvided = false,
+    ): UpdateAddressCommand {
         return new UpdateAddressCommand(
             addressId: self::ADDRESS_ID,
             ownerId: self::CUSTOMER_ID,
             label: $label,
             firstname: null,
             lastname: null,
-            company: null,
+            company: $company,
             street: null,
             zipCode: null,
             city: $city,
             country: null,
             phone: null,
+            companyProvided: $companyProvided,
         );
     }
 }

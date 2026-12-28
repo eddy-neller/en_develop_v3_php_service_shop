@@ -95,6 +95,7 @@ final class AddressPatchProcessorTest extends TestCase
                 $this->assertSame($input->firstname, $command->firstname);
                 $this->assertSame($input->lastname, $command->lastname);
                 $this->assertSame($input->company, $command->company);
+                $this->assertTrue($command->companyProvided);
                 $this->assertSame($input->address, $command->street);
                 $this->assertSame($input->zip, $command->zipCode);
                 $this->assertSame($input->city, $command->city);
@@ -198,6 +199,8 @@ final class AddressPatchProcessorTest extends TestCase
                 $this->assertSame('Office', $command->label);
                 $this->assertNull($command->firstname);
                 $this->assertNull($command->lastname);
+                $this->assertNull($command->company);
+                $this->assertFalse($command->companyProvided);
 
                 return $output;
             });
@@ -205,6 +208,43 @@ final class AddressPatchProcessorTest extends TestCase
         $result = $processor->process($input, $this->operation, ['id' => '550e8400-e29b-41d4-a716-446655440505']);
 
         $this->assertInstanceOf(AddressResource::class, $result);
+    }
+
+    /** `"company": null` : le champ est la, et il demande d'effacer la societe. */
+    public function testProcessKeepsACompanySentAsNull(): void
+    {
+        $security = $this->createMock(Security::class);
+        $security->expects($this->once())
+            ->method('getUser')
+            ->willReturn($this->createUser('550e8400-e29b-41d4-a716-446655440503'));
+
+        $processor = new AddressPatchProcessor(
+            $this->commandBus,
+            new CurrentCustomerResolver($this->queryBus, $security),
+            new AddressResourcePresenter(),
+        );
+
+        $input = new AddressPatchInput();
+        $input->company = null;
+
+        $customerId = CustomerId::fromString('550e8400-e29b-41d4-a716-446655440504');
+        $output = AddressItem::fromAddress($this->createAddress($customerId));
+
+        $this->queryBus->expects($this->once())
+            ->method('dispatch')
+            ->willReturn(new CurrentCustomerItem($customerId->toString()));
+
+        $this->commandBus->expects($this->once())
+            ->method('dispatch')
+            ->willReturnCallback(function ($command) use ($output): AddressItem {
+                $this->assertInstanceOf(UpdateAddressCommand::class, $command);
+                $this->assertNull($command->company);
+                $this->assertTrue($command->companyProvided);
+
+                return $output;
+            });
+
+        $processor->process($input, $this->operation, ['id' => '550e8400-e29b-41d4-a716-446655440505']);
     }
 
     private function createAddress(CustomerId $customerId): DomainAddress

@@ -405,6 +405,17 @@ phone: This value should not be blank.',
         );
     }
 
+    /**
+     * Merge Patch : un champ absent garde sa valeur, `null` l'efface. Relu par un GET : c'est ce
+     * qui est en base qui compte, pas la reponse du PATCH.
+     */
+    public function testUpdateShopAddressClearsTheCompanyOnlyWhenItIsSentAsNull(): void
+    {
+        self::assertSame('Acme', $this->patchThenReadCompany(['company' => 'Acme']));
+        self::assertSame('Acme', $this->patchThenReadCompany(['city' => 'Lyon']));
+        self::assertNull($this->patchThenReadCompany(['company' => null]));
+    }
+
     public function testSetDefaultShopAddressSuccess(): void
     {
         $this->testSuccess(
@@ -538,6 +549,26 @@ phone: This value should not be blank.',
         array $exception,
     ): void {
         $this->testException(Request::METHOD_DELETE, $this->iri, $options, $exception);
+    }
+
+    /** @param array<string, string|null> $patch */
+    private function patchThenReadCompany(array $patch): ?string
+    {
+        $token = $this->getToken($this->userMember);
+
+        $this->client->request(Request::METHOD_PATCH, (string) $this->iri, [
+            'auth_bearer' => $token,
+            'headers' => ['Accept' => 'application/json', 'Content-Type' => 'application/merge-patch+json'],
+            'json' => $patch,
+        ]);
+        self::assertResponseStatusCodeSame(Response::HTTP_OK);
+
+        $address = $this->client->request(Request::METHOD_GET, (string) $this->iri, [
+            'auth_bearer' => $token,
+            'headers' => ['Accept' => 'application/json'],
+        ])->toArray();
+
+        return $address['company'] ?? null;
     }
 
     private static function getFakeDataShopAddress(): array

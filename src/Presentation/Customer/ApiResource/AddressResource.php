@@ -48,6 +48,7 @@ use Symfony\Component\Serializer\Attribute\Groups;
             uriTemplate: '/addresses/{id}',
             requirements: ['id' => RouteRequirements::UUID],
             openapi: new Model\Operation(
+                description: 'An absent field is left unchanged; `"company": null` removes the company.',
                 security: [['JWT' => []]]
             ),
             input: AddressPatchInput::class,

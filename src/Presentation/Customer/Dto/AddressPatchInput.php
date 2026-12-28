@@ -36,6 +36,10 @@ final class AddressPatchInput
     )]
     public ?string $lastname = null;
 
+    /**
+     * Sans valeur par defaut, expres : non initialisee, elle dit que le champ etait absent du corps,
+     * la ou `null` demande d'effacer la societe.
+     */
     #[Groups(['shop_address:write'])]
     #[Assert\Length(
         min: 2,
@@ -43,7 +47,7 @@ final class AddressPatchInput
         minMessage: 'The company must be at least {{ limit }} characters long.',
         maxMessage: 'The company must be at most {{ limit }} characters long.'
     )]
-    public ?string $company = null;
+    public ?string $company;
 
     #[Groups(['shop_address:write'])]
     #[Assert\Length(

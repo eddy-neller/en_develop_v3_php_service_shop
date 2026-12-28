@@ -15,7 +15,6 @@ use App\Domain\Ordering\Exception\CartLineNotFoundException;
 use App\Domain\Ordering\ValueObject\CartId;
 use App\Domain\Ordering\ValueObject\CartLineId;
 use App\Domain\Ordering\ValueObject\CartLineQuantity;
-use App\Domain\Ordering\ValueObject\CartLineQuantityChange;
 use App\Domain\SharedKernel\Event\DomainEventTrait;
 use DateTimeImmutable;
 use LogicException;
@@ -93,21 +92,8 @@ final class Cart
         $this->recordEvent(new CartLineAddedEvent($this->id, $this->ownerId, $productId, $now));
     }
 
-    public function changeLineQuantity(
-        ProductId $productId,
-        CartLineQuantityChange $quantity,
-        DateTimeImmutable $now,
-    ): void {
-        if ($quantity->isRemoval()) {
-            $this->removeLine($productId, $now);
-
-            return;
-        }
-
-        $this->updateLine($productId, $quantity->toCartLineQuantity(), $now);
-    }
-
-    public function updateLine(ProductId $productId, CartLineQuantity $quantity, DateTimeImmutable $now): void
+    /** Ne retire jamais la ligne : une quantite vaut au moins 1, et le retrait est `removeLine()`. */
+    public function changeLineQuantity(ProductId $productId, CartLineQuantity $quantity, DateTimeImmutable $now): void
     {
         $this->getLineByProduct($productId)->changeQuantity($quantity);
         $this->touch($now);

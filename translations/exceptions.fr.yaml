@@ -6,7 +6,6 @@
 'A customer cannot have more than 5 addresses.': 'Un client ne peut pas avoir plus de 5 adresses.'
 'Address not found.': 'Adresse introuvable.'
 'Cart line not found.': 'Ligne du panier introuvable.'
-'Cart line quantity change must be between 0 and 99.': 'La nouvelle quantité d''une ligne du panier doit être comprise entre 0 et 99.'
 'Cart line quantity must be between 1 and 99.': 'La quantité d''une ligne du panier doit être comprise entre 1 et 99.'
 'Category cannot be its own parent.': 'Une catégorie ne peut pas être sa propre parente.'
 'Category cannot be moved below one of its descendants.': 'Une catégorie ne peut pas être déplacée sous l''une de ses descendantes.'

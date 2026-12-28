@@ -61,7 +61,7 @@ src/Domain/
     À un seul champ, il n'est pas concerné : sa factory est déjà la règle.
 - **Un agrégat ne rend jamais ses entités internes modifiables**, mais des copies (`clone`) :
   `Customer::getAddresses()`, `Cart::getLines()`. Modifier l'objet rendu contournerait ses règles.
-- Les **décisions métier** vivent ici, pas dans l'Application. Ex. « quantité 0 ⇒ retirer la ligne » → méthode d'agrégat dédiée (`Cart::changeLineQuantity()`), jamais un `if` dans un handler.
+- Les **décisions métier** vivent ici, pas dans l'Application. Ex. « ajouter un produit déjà au panier ⇒ augmenter sa ligne » → méthode d'agrégat dédiée (`Cart::addLine()`), jamais un `if` dans un handler.
 
 ---
 

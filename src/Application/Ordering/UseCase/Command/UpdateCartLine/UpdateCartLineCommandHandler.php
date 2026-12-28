@@ -15,12 +15,8 @@ use App\Domain\Catalog\ValueObject\ProductId;
 use App\Domain\Customer\ValueObject\CustomerId;
 use App\Domain\Ordering\Exception\CartLineNotFoundException;
 use App\Domain\Ordering\Model\Cart;
-use App\Domain\Ordering\ValueObject\CartLineQuantityChange;
+use App\Domain\Ordering\ValueObject\CartLineQuantity;
 
-/**
- * Une quantite a zero vaut retrait : c'est `Cart::changeLineQuantity()` qui tranche, et
- * l'evenement publie dit alors `line_removed`, pas `line_quantity_changed`.
- */
 final readonly class UpdateCartLineCommandHandler implements CommandHandlerInterface
 {
     public function __construct(
@@ -36,7 +32,7 @@ final readonly class UpdateCartLineCommandHandler implements CommandHandlerInter
     {
         $customerId = CustomerId::fromString($command->customerId);
         $productId = ProductId::fromString($command->productId);
-        $quantity = CartLineQuantityChange::fromInt($command->quantity);
+        $quantity = CartLineQuantity::fromInt($command->quantity);
 
         $cart = $this->transactional->transactional(
             function () use ($customerId, $productId, $quantity): Cart {

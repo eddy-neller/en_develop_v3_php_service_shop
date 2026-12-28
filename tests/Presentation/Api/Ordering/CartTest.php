@@ -330,6 +330,20 @@ final class CartTest extends BaseTest
             ],
         ];
 
+        yield 'Zero quantity' => [
+            self::UNKNOWN_PRODUCT_ID,
+            [
+                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER'],
+                'headers' => ['Content-Type' => 'application/merge-patch+json'],
+                'json' => ['quantity' => 0],
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'message' => 'quantity: This value should be between 1 and 99.',
+            ],
+        ];
+
         yield 'Invalid quantity' => [
             self::UNKNOWN_PRODUCT_ID,
             [
@@ -340,7 +354,7 @@ final class CartTest extends BaseTest
             [
                 'class' => ClientExceptionInterface::class,
                 'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
-                'message' => 'quantity: This value should be between 0 and 99.',
+                'message' => 'quantity: This value should be between 1 and 99.',
             ],
         ];
     }

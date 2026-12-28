@@ -24,6 +24,7 @@ use App\Domain\Ordering\ValueObject\CartLineId;
 use App\Domain\Ordering\ValueObject\CartLineQuantity;
 use App\Domain\SharedKernel\Event\DomainEventInterface;
 use DateTimeImmutable;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
@@ -93,9 +94,12 @@ final class UpdateCartLineTest extends TestCase
         $this->handler->handle($command);
     }
 
-    public function testHandleRejectsInvalidQuantityBeforeTransaction(): void
+    /** Zero ne retire pas la ligne : c'est le role de `RemoveCartLine`. */
+    #[TestWith([0])]
+    #[TestWith([100])]
+    public function testHandleRejectsInvalidQuantityBeforeTransaction(int $quantity): void
     {
-        $command = new UpdateCartLineCommand(self::CUSTOMER_ID, self::PRODUCT_ID, 100);
+        $command = new UpdateCartLineCommand(self::CUSTOMER_ID, self::PRODUCT_ID, $quantity);
 
         $this->repository->expects($this->never())->method('findByOwner');
         $this->productRepository->expects($this->never())->method('findByIds');
@@ -103,7 +107,7 @@ final class UpdateCartLineTest extends TestCase
         $this->transactional->expects($this->never())->method('transactional');
 
         $this->expectException(CartQuantityExceededException::class);
-        $this->expectExceptionMessage('Cart line quantity change must be between 0 and 99.');
+        $this->expectExceptionMessage('Cart line quantity must be between 1 and 99.');
 
         $this->handler->handle($command);
     }
@@ -141,36 +145,6 @@ final class UpdateCartLineTest extends TestCase
 
         $this->assertInstanceOf(CartItem::class, $output);
         $this->assertSame(self::CART_ID, $output->id);
-    }
-
-    public function testHandleRemovesLineWhenQuantityIsZero(): void
-    {
-        $now = new DateTimeImmutable('2025-01-01 10:00:00');
-        $customerId = CustomerId::fromString(self::CUSTOMER_ID);
-        $productId = ProductId::fromString(self::PRODUCT_ID);
-        $cart = $this->cartWithLine($customerId, $productId);
-        $command = new UpdateCartLineCommand($customerId->toString(), $productId->toString(), 0);
-
-        $this->repository->expects($this->once())
-            ->method('findByOwner')
-            ->with($customerId)
-            ->willReturn($cart);
-
-        $this->clock->expects($this->atLeastOnce())->method('now')->willReturn($now);
-        $this->productRepository->expects($this->once())->method('findByIds')->willReturn([]);
-
-        $this->repository->expects($this->once())
-            ->method('save')
-            ->with($this->callback(function (Cart $saved) use ($now): bool {
-                return [] === $saved->getLines()
-                    && $saved->getUpdatedAt() === $now;
-            }));
-
-        $this->expectTransaction();
-
-        $output = $this->handler->handle($command);
-
-        $this->assertInstanceOf(CartItem::class, $output);
     }
 
     private function cartWithLine(CustomerId $customerId, ProductId $productId): Cart

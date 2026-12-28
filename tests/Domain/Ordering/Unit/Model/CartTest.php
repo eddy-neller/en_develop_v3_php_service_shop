@@ -18,7 +18,6 @@ use App\Domain\Ordering\Model\CartLine;
 use App\Domain\Ordering\ValueObject\CartId;
 use App\Domain\Ordering\ValueObject\CartLineId;
 use App\Domain\Ordering\ValueObject\CartLineQuantity;
-use App\Domain\Ordering\ValueObject\CartLineQuantityChange;
 use DateTimeImmutable;
 use LogicException;
 use PHPUnit\Framework\TestCase;
@@ -62,7 +61,7 @@ final class CartTest extends TestCase
         $productId = ProductId::fromString(self::PRODUCT_ID);
         $cart->addLine(CartLineId::fromString(self::LINE_ID), $productId, CartLineQuantity::fromInt(1), $now);
 
-        $cart->updateLine($productId, CartLineQuantity::fromInt(4), $now);
+        $cart->changeLineQuantity($productId, CartLineQuantity::fromInt(4), $now);
         self::assertSame(4, $cart->getLines()[0]->getQuantity()->toInt());
 
         $cart->removeLine($productId, $now);
@@ -177,7 +176,7 @@ final class CartTest extends TestCase
         $cart->addLine(CartLineId::fromString(self::LINE_ID), $productId, CartLineQuantity::fromInt(1), $now);
         $cart->clearDomainEvents();
 
-        $cart->updateLine($productId, CartLineQuantity::fromInt(4), $now);
+        $cart->changeLineQuantity($productId, CartLineQuantity::fromInt(4), $now);
         $cart->removeLine($productId, $now);
 
         $events = $cart->releaseEvents();
@@ -186,27 +185,6 @@ final class CartTest extends TestCase
         self::assertSame('shop.ordering.cart.line_quantity_changed', $events[0]->eventName());
         self::assertInstanceOf(CartLineRemovedEvent::class, $events[1]);
         self::assertSame('shop.ordering.cart.line_removed', $events[1]->eventName());
-    }
-
-    /**
-     * `changeLineQuantity(0)` supprime la ligne : c'est un retrait, pas un changement de
-     * quantite, et l'evenement doit le dire.
-     */
-    public function testChangingTheQuantityToZeroRecordsARemoval(): void
-    {
-        $cart = $this->createCart();
-        $now = new DateTimeImmutable('2025-01-01 10:00:00');
-        $productId = ProductId::fromString(self::PRODUCT_ID);
-        $cart->addLine(CartLineId::fromString(self::LINE_ID), $productId, CartLineQuantity::fromInt(2), $now);
-        $cart->clearDomainEvents();
-
-        $cart->changeLineQuantity($productId, CartLineQuantityChange::fromInt(0), $now);
-
-        self::assertSame([], $cart->getLines());
-
-        $events = $cart->releaseEvents();
-        self::assertCount(1, $events);
-        self::assertInstanceOf(CartLineRemovedEvent::class, $events[0]);
     }
 
     public function testClearRecordsTheEventWhenTheCartHadLines(): void

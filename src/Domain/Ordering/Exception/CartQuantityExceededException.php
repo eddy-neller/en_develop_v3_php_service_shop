@@ -17,9 +17,4 @@ final class CartQuantityExceededException extends CartDomainException implements
     {
         return new self('Cart line quantity must be between 1 and 99.');
     }
-
-    public static function forCartLineQuantityChange(): self
-    {
-        return new self('Cart line quantity change must be between 0 and 99.');
-    }
 }

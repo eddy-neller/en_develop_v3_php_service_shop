@@ -88,6 +88,20 @@ final class CustomerTest extends BaseTest
         $this->testSuccess(Request::METHOD_GET, self::URL_API_OPE, $options, Response::HTTP_OK, $asserts);
     }
 
+    /** MongoDB refuse un texte qui n'est pas de l'UTF-8 : le filtre est ignore, la liste revient entiere. */
+    public function testColShopCustomerIgnoresAnUnreadableFilter(): void
+    {
+        $admin = ['auth_bearer' => $this->getToken($this->userAdmin)];
+        $all = $this->request(Request::METHOD_GET, self::URL_API_OPE, $admin)?->toArray();
+        self::assertNotEmpty($all);
+
+        $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, $admin + ['query' => ['userAccountId' => "\xFF"]]);
+
+        self::assertNotNull($response);
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        self::assertSame($all, $response->toArray());
+    }
+
     public static function provideColShopCustomerException(): Generator
     {
         yield 'No role' => [

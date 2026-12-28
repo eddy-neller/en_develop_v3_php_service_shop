@@ -27,11 +27,11 @@ final readonly class TextSearch
     ];
 
     /**
-     * @return Regex|null `null` quand il n'y a rien a chercher
+     * @return Regex|null `null` quand il n'y a rien a chercher, ou rien de lisible (`?q=%FF`)
      */
     public static function fromRaw(mixed $search): ?Regex
     {
-        if (!is_string($search) || '' === trim($search)) {
+        if (!is_string($search) || '' === trim($search) || !mb_check_encoding($search, 'UTF-8')) {
             return null;
         }
 

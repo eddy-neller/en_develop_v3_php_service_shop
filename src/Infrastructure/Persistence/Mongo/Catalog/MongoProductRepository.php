@@ -218,7 +218,8 @@ final readonly class MongoProductRepository implements ProductRepositoryInterfac
     {
         foreach (['title', 'subtitle', 'description'] as $field) {
             $value = $filters[$field] ?? null;
-            if (is_string($value) && '' !== trim($value)) {
+            // MongoDB refuse un texte qui n'est pas de l'UTF-8 (`?title=%FF`) : filtre ignore.
+            if (is_string($value) && '' !== trim($value) && mb_check_encoding($value, 'UTF-8')) {
                 // Equivalent du LIKE '%...%' : une regex ancree nulle part, insensible
                 // a la casse. `preg_quote` evite qu'une saisie utilisateur devienne un motif.
                 $builder->field($field)->equals(

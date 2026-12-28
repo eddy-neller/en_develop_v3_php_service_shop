@@ -176,6 +176,21 @@ final class ProductTest extends BaseTest
         }
     }
 
+    /** MongoDB refuse un texte qui n'est pas de l'UTF-8 : le filtre est ignore, la liste revient entiere. */
+    public function testColCatalogProductIgnoresAnUnreadableFilter(): void
+    {
+        $all = $this->request(Request::METHOD_GET, self::URL_API_OPE)?->toArray();
+        self::assertNotEmpty($all);
+
+        foreach (['q', 'title', 'subtitle', 'description'] as $filter) {
+            $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => [$filter => "\xFF"]]);
+
+            self::assertNotNull($response);
+            self::assertSame(Response::HTTP_OK, $response->getStatusCode(), $filter);
+            self::assertSame($all, $response->toArray(), $filter);
+        }
+    }
+
     public function testColCatalogProductIsEmptyOnTheLargestPageARequestCanName(): void
     {
         $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['page' => PHP_INT_MAX]]);

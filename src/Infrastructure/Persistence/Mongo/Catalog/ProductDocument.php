@@ -56,4 +56,11 @@ class ProductDocument
 
     #[MongoDB\Field(type: 'date_immutable')]
     public DateTimeImmutable $updatedAt;
+
+    /**
+     * `null` pour un produit enregistre avant ce champ : sa premiere ecriture le lui donne.
+     */
+    #[MongoDB\Version]
+    #[MongoDB\Field(type: 'int')]
+    public ?int $version = null;
 }

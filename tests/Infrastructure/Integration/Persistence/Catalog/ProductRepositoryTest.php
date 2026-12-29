@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Integration\Persistence\Catalog;
 
+use App\Domain\Catalog\Model\Product;
+use App\Domain\SharedKernel\Exception\ConcurrentModificationException;
 use App\Tests\Infrastructure\Integration\Persistence\MongoPersistenceTestCase;
+use DateTimeImmutable;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -63,6 +66,65 @@ final class ProductRepositoryTest extends MongoPersistenceTestCase
 
         self::assertSame(2, $res['totalItems']);
         self::assertCount(2, $res['items']);
+    }
+
+    /**
+     * Deux images envoyees au meme instant : sans version, chacune remplacerait la meme ancienne image,
+     * et l'un des deux nouveaux fichiers resterait stocke sans que rien ne l'efface.
+     */
+    public function testAnImageThatLosesTheRaceIsRejectedAsAConflict(): void
+    {
+        $product = $this->saveAProduct();
+        $mine = $this->products->findById($product->getId());
+        self::assertNotNull($mine);
+
+        // Un autre processus commite entre-temps, hors de portee de l'ODM.
+        $this->database()->selectCollection('product')->updateOne(
+            ['_id' => $product->getId()->toString()],
+            ['$inc' => ['version' => 1], '$set' => ['imageName' => 'other.jpg']],
+        );
+        $mine->updateImage('mine.jpg', new DateTimeImmutable('2025-02-01 10:00:00'));
+
+        try {
+            $this->transactional->transactional(fn () => $this->products->save($mine));
+            self::fail('La seconde image aurait du etre refusee.');
+        } catch (ConcurrentModificationException) {
+            self::assertSame(1, $this->database()->selectCollection('product')->countDocuments(['imageName' => 'other.jpg']));
+        }
+    }
+
+    /**
+     * Sans version, l'envoi repondrait 200 pour un produit qui n'existe plus, et son fichier resterait.
+     */
+    public function testAnImageOfAProductDeletedMeanwhileIsRejectedAsAConflict(): void
+    {
+        $product = $this->saveAProduct();
+        $mine = $this->products->findById($product->getId());
+        self::assertNotNull($mine);
+
+        $this->database()->selectCollection('product')->deleteOne(['_id' => $product->getId()->toString()]);
+        $mine->updateImage('mine.jpg', new DateTimeImmutable('2025-02-01 10:00:00'));
+
+        $this->expectException(ConcurrentModificationException::class);
+
+        $this->transactional->transactional(fn () => $this->products->save($mine));
+    }
+
+    public function testAProductSavedBeforeVersionsExistedCanStillBeChanged(): void
+    {
+        $product = $this->saveAProduct();
+        $this->database()->selectCollection('product')->updateOne(['_id' => $product->getId()->toString()], ['$unset' => ['version' => '']]);
+
+        foreach (['first.jpg', 'second.jpg'] as $image) {
+            $this->documentManager->clear();
+            $stored = $this->products->findById($product->getId());
+            self::assertNotNull($stored);
+            $stored->updateImage($image, new DateTimeImmutable('2025-02-01 10:00:00'));
+
+            $this->transactional->transactional(fn () => $this->products->save($stored));
+        }
+
+        self::assertSame(1, $this->database()->selectCollection('product')->countDocuments(['imageName' => 'second.jpg', 'version' => 2]));
     }
 
     /**
@@ -257,5 +319,19 @@ final class ProductRepositoryTest extends MongoPersistenceTestCase
 
         self::assertCount(1, $found);
         self::assertSame($strat->getId()->toString(), $found[0]->getId()->toString());
+    }
+
+    private function saveAProduct(): Product
+    {
+        $guitares = $this->aCategory('Guitares');
+        $product = $this->aProduct('Stratocaster', $guitares->getId());
+
+        $this->transactional->transactional(function () use ($guitares, $product): void {
+            $this->categories->save($guitares);
+            $this->products->save($product);
+        });
+        $this->documentManager->clear();
+
+        return $product;
     }
 }

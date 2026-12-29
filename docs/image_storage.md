@@ -25,6 +25,10 @@ POST /api/shop/products/{id}/image
 
 - **Nom** : 32 caractères aléatoires et une extension dérivée du MIME vérifié. Aucun nom fourni par
   le client n'atteint le bucket.
+- **Deux envois simultanés** : `ProductDocument` porte une version (`#[MongoDB\Version]`). Le second reçoit
+  un 409, et son objet est retiré ; sans elle, les deux répondaient 200 et un objet restait orphelin.
+  Reste un cas, rare et accepté : un envoi validé pendant les quelques millisecondes où le produit est en
+  train d'être supprimé.
 - **Un objet n'est jamais réécrit** : il porte `Cache-Control: public, max-age=31536000, immutable`,
   et un CDN ou un navigateur peut le garder sans limite.
 - **Suppression après le commit** : un échec n'annule pas la commande déjà validée. Il laisse un

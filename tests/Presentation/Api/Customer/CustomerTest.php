@@ -154,6 +154,11 @@ final class CustomerTest extends BaseTest
             ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'userAccountId: This value should not be blank.'],
         ];
 
+        yield 'Unused UUID version' => [
+            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'], 'json' => ['userAccountId' => '01890a5d-ac96-774b-bcce-b302099a8057']],
+            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'userAccountId: This value is not a valid UUID.'],
+        ];
+
         yield 'Invalid UUID' => [
             ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'], 'json' => ['userAccountId' => self::INVALID_ID]],
             ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'userAccountId: This value is not a valid UUID.'],

@@ -270,6 +270,18 @@ final class CartTest extends BaseTest
             ],
         ];
 
+        yield 'Product id of an unused UUID version' => [
+            [
+                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER'],
+                'json' => ['productId' => '01890a5d-ac96-774b-bcce-b302099a8057', 'quantity' => 1],
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'message' => 'productId: This value is not a valid UUID.',
+            ],
+        ];
+
         yield 'Invalid product id' => [
             [
                 'auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER'],

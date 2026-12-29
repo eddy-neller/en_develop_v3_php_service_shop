@@ -904,6 +904,28 @@ final class ProductTest extends BaseTest
             ],
         ];
 
+        $notFiles = [
+            'Name of a file' => 'product.jpg',
+            'Empty text' => '',
+            'List' => ['product.jpg'],
+            'File of the server' => ['path' => '/var/www/composer.json', 'originalName' => 'product.jpg', 'test' => true],
+        ];
+
+        foreach ($notFiles as $case => $value) {
+            yield $case . ' instead of a file' => [
+                [
+                    'extra' => ['parameters' => ['imageFile' => $value]],
+                    'headers' => ['Content-Type' => 'multipart/form-data'],
+                    'auth_bearer' => $adminToken,
+                ],
+                [
+                    'class' => ClientExceptionInterface::class,
+                    'code' => Response::HTTP_BAD_REQUEST,
+                    'message' => 'The input data is misformatted.',
+                ],
+            ];
+        }
+
         yield 'Wrong content type header' => [
             [
                 'extra' => [

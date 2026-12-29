@@ -80,4 +80,18 @@ final class MultipartDecoderTest extends TestCase
         $this->assertSame('value', $result['plain']);
         $this->assertSame('"baz"', $result['jsonString']);
     }
+
+    /**
+     * `champ[clé]=valeur` arrive déjà en tableau : il n'y a rien à décoder.
+     */
+    public function testDecodeKeepsAFieldSentAsAnArray(): void
+    {
+        $this->requestStack->method('getCurrentRequest')
+            ->willReturn(new Request([], ['title' => ['en' => 'A radio', 'fr' => '["Une radio"]'], 'plain' => 'value']));
+
+        $this->assertSame(
+            ['title' => ['en' => 'A radio', 'fr' => '["Une radio"]'], 'plain' => 'value'],
+            $this->multipartDecoder->decode('data', 'multipart'),
+        );
+    }
 }

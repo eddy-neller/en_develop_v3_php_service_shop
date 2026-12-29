@@ -854,6 +854,19 @@ final class ProductTest extends BaseTest
             ],
         ];
 
+        yield 'Unknown field sent as an array' => [
+            [
+                'extra' => ['parameters' => ['foo' => ['a' => 'x']]],
+                'headers' => ['Content-Type' => 'multipart/form-data'],
+                'auth_bearer' => $adminToken,
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'message' => 'imageFile: This value should not be blank.',
+            ],
+        ];
+
         yield 'Wrong content type header' => [
             [
                 'extra' => [

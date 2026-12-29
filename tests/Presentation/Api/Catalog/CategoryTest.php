@@ -130,6 +130,25 @@ final class CategoryTest extends BaseTest
         self::assertSame($expected, $categories);
     }
 
+    public function testColCatalogCategorySortsTheTitleWithoutItsCaseNorItsAccents(): void
+    {
+        $sorted = ['accessoires', 'Épicerie', 'Textile', 'zoologie'];
+        foreach (array_reverse($sorted) as $title) {
+            $created = $this->request(Request::METHOD_POST, self::URL_API_OPE, [
+                'auth_bearer' => $this->getToken($this->userAdmin),
+                'json' => ['title' => $title, 'description' => 'Une description'],
+            ]);
+            self::assertNotNull($created);
+            self::assertSame(Response::HTTP_CREATED, $created->getStatusCode(), $created->getContent(false));
+        }
+
+        foreach (['asc' => $sorted, 'desc' => array_reverse($sorted)] as $direction => $expected) {
+            $titles = array_column($this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['order' => ['title' => $direction]]])?->toArray() ?? [], 'title');
+
+            self::assertSame($expected, array_values(array_intersect($titles, $sorted)));
+        }
+    }
+
     #[DataProvider('provideColCatalogCategory')]
     public function testColCatalogCategory(
         array $options,

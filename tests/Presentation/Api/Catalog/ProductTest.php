@@ -164,6 +164,25 @@ final class ProductTest extends BaseTest
         }
     }
 
+    public function testColCatalogProductSortsTheTitleWithoutItsCaseNorItsAccents(): void
+    {
+        $sorted = ['anneau', 'Étui', 'Tapis', 'zeste'];
+        foreach (['zeste', 'Tapis', 'Étui', 'anneau'] as $title) {
+            $created = $this->request(Request::METHOD_POST, self::URL_API_OPE, [
+                'auth_bearer' => $this->getToken($this->userAdmin),
+                'json' => ['title' => $title, 'category' => $this->categoryIri] + self::getFakeDataCatalogProduct(),
+            ]);
+            self::assertNotNull($created);
+            self::assertSame(Response::HTTP_CREATED, $created->getStatusCode(), $created->getContent(false));
+        }
+
+        foreach (['asc' => $sorted, 'desc' => array_reverse($sorted)] as $direction => $expected) {
+            $titles = array_column($this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['order' => ['title' => $direction]]])?->toArray() ?? [], 'title');
+
+            self::assertSame($expected, array_values(array_intersect($titles, $sorted)));
+        }
+    }
+
     /** Un parametre inconnu serait ignore sans erreur : la recherche doit donc ecarter des lignes. */
     public function testColCatalogProductSearchesByTitle(): void
     {

@@ -115,6 +115,20 @@ final class DisplayListAddressTest extends TestCase
         self::assertSame('Zebre', $list->items[0]->name);
     }
 
+    public function testHandleSortsTheTextsWithoutTheirCaseNorTheirAccents(): void
+    {
+        $customer = $this->aCustomerWith(
+            ['Zebre', 'Évry', 'France'],
+            ['atelier', 'zurich', 'Suisse'],
+            ['École', 'Paris', 'États-Unis'],
+        );
+        $this->repository->expects($this->exactly(3))->method('findById')->willReturn($customer);
+
+        self::assertSame(['atelier', 'École', 'Zebre'], array_column($this->handler->handle($this->query(orderBy: ['name' => 'ASC']))->items, 'name'));
+        self::assertSame(['Évry', 'Paris', 'zurich'], array_column($this->handler->handle($this->query(orderBy: ['city' => 'ASC']))->items, 'city'));
+        self::assertSame(['Suisse', 'France', 'États-Unis'], array_column($this->handler->handle($this->query(orderBy: ['country' => 'DESC']))->items, 'country'));
+    }
+
     /** Le premier champ trie, le second departage les adresses d'une meme ville. */
     public function testHandleSortsOnTheFirstFieldThenOnTheSecond(): void
     {

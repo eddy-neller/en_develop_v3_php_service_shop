@@ -191,6 +191,12 @@ code explicite est :
   (un seed, une commande) doit l'incrémenter lui-même, sinon le premier `DELETE` échoue sur
   « Product count cannot be negative ».
 
+### Trier un texte
+
+MongoDB compare les textes octet par octet : « anneau » et « Étui » y passent après « Tapis ». Un titre
+se trie donc par son slug, sans casse ni accents (`'title' => 'slug'`), que son index unique sert aussi.
+Les adresses, triées en mémoire, passent par `DisplayListAddressQueryHandler::sortable()`.
+
 ### Index & contraintes
 
 - Déclarés **dans le document** via les attributs `#[MongoDB\UniqueIndex]` / `#[MongoDB\Index]`,

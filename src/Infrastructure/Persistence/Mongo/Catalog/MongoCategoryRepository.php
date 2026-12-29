@@ -257,8 +257,10 @@ final readonly class MongoCategoryRepository implements CategoryRepositoryInterf
      */
     private function applyOrdering(Builder $builder, array $orderBy): void
     {
+        // Le titre se trie par son slug, sans casse ni accents : MongoDB compare les octets, et rangerait
+        // « anneau » et « Étui » apres « Tapis ».
         $allowedFields = [
-            'title' => 'title',
+            'title' => 'slug',
             'level' => 'level',
             'nbProduct' => 'nbProduct',
             'createdAt' => 'createdAt',

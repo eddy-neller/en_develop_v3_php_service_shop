@@ -85,12 +85,12 @@ final class CategoryRepositoryTest extends MongoPersistenceTestCase
     public static function provideTitleSearch(): Generator
     {
         yield 'part of a title, whatever the case' => ['STRAP', ['Strap cuir']];
-        yield 'accents may be left out' => ['etui', ['Petit étui', 'Étui rigide']];
+        yield 'accents may be left out' => ['etui', ['Étui rigide', 'Petit étui']];
         yield 'accents may be typed for a title without any' => ['strâp', ['Strap cuir']];
         yield 'spaces around the text are ignored' => ['  cuir ', ['Strap cuir']];
         yield 'a pattern character is an ordinary one' => ['.*', []];
         yield 'an unknown text excludes everything' => ['zzz', []];
-        yield 'an empty text filters nothing' => [' ', ['Petit étui', 'Strap cuir', 'Étui rigide']];
+        yield 'an empty text filters nothing' => [' ', ['Étui rigide', 'Petit étui', 'Strap cuir']];
     }
 
     /**

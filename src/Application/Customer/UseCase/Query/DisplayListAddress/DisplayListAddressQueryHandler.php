@@ -11,6 +11,7 @@ use App\Application\Shared\CQRS\Query\QueryHandlerInterface;
 use App\Application\Shared\ReadModel\Pagination;
 use App\Domain\Customer\Model\Address;
 use App\Domain\Customer\ValueObject\CustomerId;
+use Normalizer;
 
 /**
  * Filtre, trie et pagine en memoire.
@@ -105,9 +106,9 @@ final readonly class DisplayListAddressQueryHandler implements QueryHandlerInter
     private function applyOrdering(array &$addresses, array $orderBy): void
     {
         $accessors = [
-            'name' => static fn (Address $address): string => $address->getLabel(),
-            'city' => static fn (Address $address): string => $address->getCity(),
-            'country' => static fn (Address $address): string => $address->getCountry(),
+            'name' => static fn (Address $address): string => self::sortable($address->getLabel()),
+            'city' => static fn (Address $address): string => self::sortable($address->getCity()),
+            'country' => static fn (Address $address): string => self::sortable($address->getCountry()),
             'createdAt' => static fn (Address $address): string => $address->getCreatedAt()->format('c'),
         ];
 
@@ -126,5 +127,14 @@ final readonly class DisplayListAddressQueryHandler implements QueryHandlerInter
                 return $descending ? -$comparison : $comparison;
             });
         }
+    }
+
+    /**
+     * Le texte sans casse ni accents : compares octet par octet, « atelier » et « École » passeraient
+     * apres « Zebre ». La forme NFD separe chaque lettre de ses accents, que l'expression retire.
+     */
+    private static function sortable(string $text): string
+    {
+        return mb_strtolower((string) preg_replace('/\p{Mn}/u', '', (string) Normalizer::normalize($text, Normalizer::FORM_D)));
     }
 }

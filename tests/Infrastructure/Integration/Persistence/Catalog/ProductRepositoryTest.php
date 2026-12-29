@@ -137,7 +137,7 @@ final class ProductRepositoryTest extends MongoPersistenceTestCase
         $this->saveCases();
 
         self::assertSame(
-            ['Étui rigide', 'Housse souple', 'Housse rigide'],
+            ['Housse souple', 'Housse rigide', 'Étui rigide'],
             $this->titlesOf([], ['category.title' => 'asc', 'title' => 'desc']),
         );
     }
@@ -153,7 +153,7 @@ final class ProductRepositoryTest extends MongoPersistenceTestCase
             $this->products->save($this->aProduct('Orphelin', $this->categories->nextIdentity()));
         });
 
-        self::assertSame(['Housse rigide', 'Housse souple', 'Étui rigide'], $this->titlesOf([]));
+        self::assertSame(['Étui rigide', 'Housse rigide', 'Housse souple'], $this->titlesOf([]));
     }
 
     /**

@@ -8,6 +8,15 @@
 # signe ses tokens avec la paire versionnee de config/jwt/test/.
 image: registry.gitlab.com/en-develop-v3/back-php/serv-shop:ci
 
+# Une seule pipeline par livraison, celle de la branche. Le merge est une avance rapide : `main`
+# recoit le commit deja teste, le rejouer n'apprendrait rien. Sur `main`, elle reste lancable a la
+# main : `glab ci run -b main`.
+workflow:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"
+      when: never
+    - if: $CI_COMMIT_BRANCH || $CI_COMMIT_TAG
+
 stages:
   - test
 

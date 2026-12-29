@@ -116,6 +116,20 @@ final class CategoryTest extends BaseTest
         ];
     }
 
+    /** Le premier champ trie, le second departage les categories d'un meme niveau. */
+    public function testColCatalogCategorySortsOnTheFirstFieldThenOnTheSecond(): void
+    {
+        $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['order' => ['level' => 'asc', 'title' => 'desc']]]);
+
+        self::assertNotNull($response);
+        $categories = array_map(static fn (array $category): array => [$category['level'], $category['title']], $response->toArray());
+        $expected = $categories;
+        usort($expected, static fn (array $left, array $right): int => [$left[0], $right[1]] <=> [$right[0], $left[1]]);
+
+        self::assertGreaterThan(1, count(array_unique(array_column($categories, 0))));
+        self::assertSame($expected, $categories);
+    }
+
     #[DataProvider('provideColCatalogCategory')]
     public function testColCatalogCategory(
         array $options,

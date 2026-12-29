@@ -111,7 +111,8 @@ final readonly class DisplayListAddressQueryHandler implements QueryHandlerInter
             'createdAt' => static fn (Address $address): string => $address->getCreatedAt()->format('c'),
         ];
 
-        foreach ($orderBy as $field => $direction) {
+        // Du dernier critère au premier : `usort()` est stable, le tri fait en dernier l'emporte.
+        foreach (array_reverse($orderBy) as $field => $direction) {
             if (!isset($accessors[$field])) {
                 continue;
             }

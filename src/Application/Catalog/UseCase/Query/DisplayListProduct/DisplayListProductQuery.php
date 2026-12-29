@@ -32,7 +32,7 @@ final readonly class DisplayListProductQuery implements CacheableQueryInterface
             'page' => $this->page,
             'itemsPerPage' => $this->itemsPerPage,
             'filters' => $this->normalizedFilters(),
-            'orderBy' => $this->normalizedOrderBy(),
+            'orderBy' => $this->orderBy,
         ];
 
         $encoded = serialize($payload);
@@ -48,14 +48,6 @@ final readonly class DisplayListProductQuery implements CacheableQueryInterface
     public function cacheTags(): array
     {
         return ['products-collection'];
-    }
-
-    private function normalizedOrderBy(): array
-    {
-        $orderBy = $this->orderBy;
-        ksort($orderBy);
-
-        return $orderBy;
     }
 
     private function normalizedFilters(): array

@@ -180,7 +180,7 @@ $this->transactional->expects($this->once())
 
 - Les commandes d'écriture vérifient que les agrégats sont persistés via le repository (`save`, `delete`, etc.) et utilisent `$this->callback(...)` quand il faut inspecter l'état de l'objet sauvegardé.
 - Les queries vérifient les paramètres transmis au repository de lecture (`filters`, `orderBy`, pagination) et l'output retourné. Les queries cacheables testent aussi `cacheKey()`, `cacheTtl()` et `cacheTags()`.
-- Quand un cache key dépend de tableaux (`filters`, `orderBy`), ajouter un test de stabilité si l'ordre des clés ne doit pas changer la clé de cache.
+- Quand un cache key dépend de `filters`, ajouter un test de stabilité : l'ordre des filtres ne doit pas changer la clé. L'ordre des champs de `orderBy`, lui, la change : il change la réponse (pas de `ksort()`).
 - Utiliser des fixtures locales privées (`private function createUser()`, `createProduct()`, `createCategory()`, etc.) pour construire des objets Domain lisibles, sans fixture globale ni Object Mother prématurée.
 - Privilégier des dates fixes (`new DateTimeImmutable('2025-01-01 10:00:00')`) et des UUID explicites pour rendre les assertions déterministes.
 - Les tests peuvent utiliser des constantes privées pour les UUID répétitifs d'un scénario.

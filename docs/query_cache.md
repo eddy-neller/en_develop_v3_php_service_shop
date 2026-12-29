@@ -20,8 +20,9 @@ l'implémentent :
 | `DisplayMyCustomerQuery` | `customer-of-user-<userAccountId>` | `customer-of-user-<userAccountId>` | 86 400 s |
 
 La clé est un hash du payload normalisé — page, `itemsPerPage`, filtres et tri, avec `ksort()` sur
-les tableaux : deux requêtes équivalentes dont les paramètres arrivent dans un ordre différent
-partagent bien la même entrée.
+les filtres : deux requêtes équivalentes dont les filtres arrivent dans un ordre différent partagent
+bien la même entrée. Le tri, lui, garde l'ordre de la requête : trier par niveau puis par titre n'est
+pas trier par titre puis par niveau.
 
 Les entrées d'item utilisent une clé par identifiant. Elles portent les deux tags de collection :
 un `ProductItem` embarque sa catégorie et un `CategoryItem` porte un arbre ainsi que `nbProduct`.

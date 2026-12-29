@@ -12,6 +12,8 @@ trait CollectionParameterNormalizerTrait
     }
 
     /**
+     * Dans l'ordre de la requête : le premier champ trie, les suivants départagent les ex aequo.
+     *
      * @param list<string> $allowedFields
      *
      * @return array<string, 'ASC'|'DESC'>
@@ -23,9 +25,8 @@ trait CollectionParameterNormalizerTrait
         }
 
         $orderBy = [];
-        foreach ($allowedFields as $field) {
-            $direction = $requestedOrder[$field] ?? null;
-            if (!is_string($direction)) {
+        foreach ($requestedOrder as $field => $direction) {
+            if (!in_array($field, $allowedFields, true) || !is_string($direction)) {
                 continue;
             }
 

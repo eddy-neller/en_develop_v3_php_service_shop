@@ -74,7 +74,7 @@ final class DisplayListCategoryTest extends TestCase
         $this->assertEquals([$categoryItem], $output->items);
     }
 
-    public function testQueryCacheKeyIsStableWhenFiltersAndOrderByAreReordered(): void
+    public function testQueryCacheKeyIsStableWhenFiltersAreReordered(): void
     {
         $this->repository->expects($this->never())->method('list');
 
@@ -88,10 +88,24 @@ final class DisplayListCategoryTest extends TestCase
             page: '2',
             itemsPerPage: '5',
             filters: ['level' => 2, 'status' => 1],
-            orderBy: ['createdAt' => 'DESC', 'title' => 'ASC'],
+            orderBy: ['title' => 'ASC', 'createdAt' => 'DESC'],
         );
 
         $this->assertSame($queryA->cacheKey(), $queryB->cacheKey());
+    }
+
+    /**
+     * Les mêmes champs dans un autre ordre donnent une autre liste : une clé commune servirait l'une
+     * pour l'autre.
+     */
+    public function testQueryCacheKeyDependsOnTheOrderOfSortFields(): void
+    {
+        $this->repository->expects($this->never())->method('list');
+
+        $this->assertNotSame(
+            new DisplayListCategoryQuery(orderBy: ['title' => 'ASC', 'createdAt' => 'DESC'])->cacheKey(),
+            new DisplayListCategoryQuery(orderBy: ['createdAt' => 'DESC', 'title' => 'ASC'])->cacheKey(),
+        );
     }
 
     public function testQueryCacheMetadata(): void

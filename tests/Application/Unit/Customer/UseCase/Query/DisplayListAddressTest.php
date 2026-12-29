@@ -115,6 +115,20 @@ final class DisplayListAddressTest extends TestCase
         self::assertSame('Zebre', $list->items[0]->name);
     }
 
+    /** Le premier champ trie, le second departage les adresses d'une meme ville. */
+    public function testHandleSortsOnTheFirstFieldThenOnTheSecond(): void
+    {
+        $this->givenCustomer($this->aCustomerWith(
+            ['Zebre', 'Lyon', 'France'],
+            ['Alpha', 'Paris', 'France'],
+            ['Beta', 'Lyon', 'France'],
+        ));
+
+        $list = $this->handler->handle($this->query(orderBy: ['city' => 'ASC', 'name' => 'ASC']));
+
+        self::assertSame(['Beta', 'Zebre', 'Alpha'], array_column($list->items, 'name'));
+    }
+
     public function testHandleIgnoresAnUnknownSortField(): void
     {
         $this->givenCustomer($this->aCustomerWith(

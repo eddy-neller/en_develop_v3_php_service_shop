@@ -283,6 +283,24 @@ final class ProductTest extends BaseTest
             ],
         ];
 
+        yield 'Title without a letter or a digit' => [
+            [
+                'auth_bearer' => $adminToken,
+                'json' => [
+                    'title' => '!!!!!',
+                    'subtitle' => 'Test subtitle',
+                    'description' => 'Test description',
+                    'price' => 10.50,
+                    'category' => $categoryIri,
+                ],
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
+                'message' => 'The title must contain at least one letter or digit.',
+            ],
+        ];
+
         yield 'Negative price' => [
             [
                 'auth_bearer' => $adminToken,

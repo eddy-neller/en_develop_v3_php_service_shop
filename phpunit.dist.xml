@@ -46,6 +46,9 @@
         <testsuite name="infra.adapter.cache">
             <directory>tests/Infrastructure/Unit/Adapter/Cache</directory>
         </testsuite>
+        <testsuite name="infra.adapter.slug">
+            <directory>tests/Infrastructure/Unit/Adapter/Slug</directory>
+        </testsuite>
         <testsuite name="infra.adapter.storage">
             <directory>tests/Infrastructure/Unit/Adapter/Storage</directory>
         </testsuite>

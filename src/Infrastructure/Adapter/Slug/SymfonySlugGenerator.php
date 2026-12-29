@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Adapter\Slug;
 
 use App\Application\Shared\Port\SlugGeneratorInterface;
+use App\Domain\SharedKernel\Exception\InvalidSlugException;
 use App\Domain\SharedKernel\ValueObject\Slug;
 use Symfony\Component\String\Slugger\AsciiSlugger;
 
@@ -21,6 +22,10 @@ final readonly class SymfonySlugGenerator implements SlugGeneratorInterface
     public function generate(string $value): Slug
     {
         $slug = $this->slugger->slug($value)->lower()->toString();
+
+        if ('' === $slug) {
+            throw InvalidSlugException::nothingToSlug();
+        }
 
         return Slug::fromString($slug);
     }

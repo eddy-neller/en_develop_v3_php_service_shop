@@ -379,7 +379,7 @@ Deux périmètres, jamais mélangés :
 - **`tests/Infrastructure/Unit/`** — `PHPUnit\Framework\TestCase` uniquement. Aucun `bootKernel()`,
   aucun accès conteneur, aucune base : l'adapter est instancié à la main avec des doubles.
   Suites : `infra.symfony.command`, `infra.symfony.messenger`, `infra.api-platform.encoder`,
-  `infra.api-platform.serializer`, `infra.adapter.cache`, `infra.adapter.storage`.
+  `infra.api-platform.serializer`, `infra.adapter.cache`, `infra.adapter.slug`, `infra.adapter.storage`.
 - **`tests/Infrastructure/Integration/`** — `KernelTestCase`, via `MongoPersistenceTestCase` : ce
   qu'on ne peut vérifier qu'avec un vrai MongoDB (mapping, index, transactions). Suite :
   `infra.persist`. Plus `infra.symfony.messenger.wiring`, qui ne touche pas MongoDB : elle construit

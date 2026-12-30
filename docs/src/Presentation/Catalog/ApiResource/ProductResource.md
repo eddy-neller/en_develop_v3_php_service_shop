@@ -60,9 +60,9 @@ Le provider lit les filtres bruts dans `$context['filters']`, normalise `page`, 
 | `title`, `subtitle`, `description` | recherche textuelle, champ par champ, sans casse ; les accents comptent |
 | `category` | filtre par UUID ou IRI de categorie |
 | `page`, `itemsPerPage` | pagination client |
-| `order[title]`, `order[category.title]`, `order[price]`, `order[createdAt]` | tri `asc` ou `desc` |
+| `order[title]`, `order[price]`, `order[createdAt]` | tri `asc` ou `desc` |
 
-Seuls ces quatre champs sont acceptes pour le tri (`DisplayListProductQuery::SORT_FIELDS`) ; une cle ou direction invalide est ignoree. Sans ordre valide, le contrat de ressource declare `createdAt DESC`. Le provider renseigne `_total_items` et `_total_pages` dans la requete afin que la pagination API Platform produise ses en-tetes.
+Seuls ces trois champs sont acceptes pour le tri (`DisplayListProductQuery::SORT_FIELDS`) ; une cle ou direction invalide est ignoree. Sans ordre valide, le contrat de ressource declare `createdAt DESC`. Le provider renseigne `_total_items` et `_total_pages` dans la requete afin que la pagination API Platform produise ses en-tetes.
 
 Il n'y a volontairement ni `#[ApiFilter]` ni `stateOptions` : ces mecanismes etaient relies a l'ancienne integration Doctrine ORM et ne pilotent pas les providers manuels. Les parametres OpenAPI sont donc declares directement sur l'operation de collection.
 

@@ -121,6 +121,7 @@ final class ProductTest extends BaseTest
         yield 'Filters given as lists' => [['category' => ['$ne' => 'x'], 'q' => ['a'], 'title' => ['a'], 'subtitle' => ['a'], 'description' => ['a']], $newest];
         yield 'Unknown filter' => [['price' => '5'], $newest];
         yield 'Unknown sort' => [['order' => ['subtitle' => 'asc']], $newest];
+        yield 'Sort by category' => [['order' => ['category.title' => 'asc']], $newest];
         yield 'Unknown direction' => [['order' => ['title' => 'up']], $newest];
         yield 'Sort without direction' => [['order' => 'title'], $newest];
     }

@@ -124,7 +124,6 @@ use Symfony\Component\Serializer\Attribute\Groups;
                             'type' => 'object',
                             'properties' => [
                                 'title' => ['type' => 'string', 'enum' => ['asc', 'desc']],
-                                'category.title' => ['type' => 'string', 'enum' => ['asc', 'desc']],
                                 'price' => ['type' => 'string', 'enum' => ['asc', 'desc']],
                                 'createdAt' => ['type' => 'string', 'enum' => ['asc', 'desc']],
                             ],

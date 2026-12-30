@@ -237,8 +237,8 @@ final class ProductRepositoryTest extends MongoPersistenceTestCase
     }
 
     /**
-     * `category.title` reste declare dans l'API, mais la categorie vit dans une autre collection : ce
-     * tri est ignore, et les suivants s'appliquent.
+     * La categorie vit dans une autre collection : un tri sur son titre est ignore, et les suivants
+     * s'appliquent.
      */
     public function testListIgnoresASortItCannotApply(): void
     {

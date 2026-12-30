@@ -249,9 +249,6 @@ final readonly class MongoProductRepository implements ProductRepositoryInterfac
      */
     private function applyOrdering(Builder $builder, array $orderBy): void
     {
-        // `category.title` n'est pas triable ici : la categorie vit dans une autre
-        // collection et MongoDB ne trie pas sur un document joint sans pipeline. Le champ
-        // reste declare dans DisplayListProductQuery::SORT_FIELDS pour l'API, il est simplement ignore.
         // Le titre se trie par son slug, sans casse ni accents : MongoDB compare les octets, et rangerait
         // « anneau » et « Étui » apres « Tapis ».
         $allowedFields = [

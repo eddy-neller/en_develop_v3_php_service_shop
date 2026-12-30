@@ -10,7 +10,7 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | [Août 2026](#août-2026) | 9 |
 | [Septembre 2026](#septembre-2026) | 18 |
 | [Octobre 2026](#octobre-2026) | 35 |
-| [Décembre 2026](#décembre-2026) | 100 |
+| [Décembre 2026](#décembre-2026) | 104 |
 
 ## Août 2026
 
@@ -361,3 +361,7 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | 15:48 | [Lire le filtre « parent » comme le filtre « catégorie »](2026-12-30-1548-read-the-parent-filter-like-the-category-filter.md) `7f0918e` | Deux filtres du même genre, lus de deux façons. |
 | 15:49 | [Retirer le tri des produits par titre de catégorie](2026-12-30-1549-remove-the-product-sort-by-category-title.md) `5e980a4` | L'API le documentait, mais il n'a jamais rien fait. |
 | 15:50 | [Chercher dans le catalogue quelle que soit l'écriture d'une lettre](2026-12-30-1550-search-the-catalog-whatever-the-way-a-letter-is-written.md) `38f038f` | « velo », « vélo » et « œ » / « oe » se trouvent entre eux. |
+| 20:08 | [Couvrir l'API du panier cas par cas](2026-12-30-2008-cover-the-cart-api-case-by-case.md) `090a9a4` | Tests seulement : montants exacts, refus, un panier par personne. |
+| 21:07 | [Effacer les adresses et le panier d'un compte supprimé](2026-12-30-2107-erase-the-addresses-and-the-cart-of-a-deleted-account.md) `b96a4bf` | Le nom, la rue et le téléphone restaient dans le shop pour toujours. |
+| 21:10 | [Ne pas toucher au panier quand la quantité est la même](2026-12-30-2110-leave-the-cart-untouched-when-the-quantity-is-the-same.md) `38d895e` | Passer de 3 à 3 comptait comme un changement. |
+| 21:12 | [Décrire les routes du panier par ce qu'elles font](2026-12-30-2112-describe-the-cart-routes-by-what-they-do-in-the-api.md) `c61228f` | La documentation disait « Creates a ShopCart resource » pour l'ajout d'un produit. |

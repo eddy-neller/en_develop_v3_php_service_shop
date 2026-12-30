@@ -48,4 +48,4 @@ sens. C'est voulu.
 
 ---
 
-[← précédent](2026-12-30-1549-remove-the-product-sort-by-category-title.md) · [index](README.md)
+[← précédent](2026-12-30-1549-remove-the-product-sort-by-category-title.md) · [index](README.md) · [suivant →](2026-12-30-2008-cover-the-cart-api-case-by-case.md)

@@ -46,4 +46,4 @@ propriété suffit à ramener le défaut, et seuls ces tests le verraient.
 
 ---
 
-[index](README.md) · [suivant →](2026-12-28-1516-let-a-patch-clear-the-description-of-a-category.md)
+[← précédent](2026-12-27-1702-document-how-to-tighten-a-value-object-limit.md) · [index](README.md) · [suivant →](2026-12-28-1516-let-a-patch-clear-the-description-of-a-category.md)

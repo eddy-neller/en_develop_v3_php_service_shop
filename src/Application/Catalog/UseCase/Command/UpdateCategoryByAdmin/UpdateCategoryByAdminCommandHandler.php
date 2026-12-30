@@ -13,10 +13,12 @@ use App\Application\Shared\Port\SlugGeneratorInterface;
 use App\Application\Shared\Port\TransactionalInterface;
 use App\Domain\Catalog\Exception\CategoryNotFoundException;
 use App\Domain\Catalog\Exception\CategoryTitleAlreadyUsedException;
+use App\Domain\Catalog\Model\Category;
 use App\Domain\Catalog\ValueObject\CategoryDescription;
 use App\Domain\Catalog\ValueObject\CategoryId;
 use App\Domain\Catalog\ValueObject\CategoryTitle;
 use App\Domain\SharedKernel\ValueObject\Slug;
+use DateTimeImmutable;
 
 final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandlerInterface
 {
@@ -80,7 +82,8 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
             }
         }
 
-        if ($command->parentProvided && null !== $parentId && null === $this->repository->findById($parentId)) {
+        $parent = null === $parentId ? null : $this->repository->findById($parentId);
+        if (null !== $parentId && null === $parent) {
             throw new CategoryNotFoundException('Parent category not found.');
         }
 
@@ -95,8 +98,7 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
         }
 
         if ($command->parentProvided) {
-            $parentIsDescendant = null !== $parentId && $this->repository->isDescendantOf($parentId, $categoryId);
-            $category->moveTo($parentId, $parentIsDescendant, $now);
+            $this->move($category, $parent, $now);
         }
 
         $this->repository->save($category);
@@ -104,5 +106,19 @@ final readonly class UpdateCategoryByAdminCommandHandler implements CommandHandl
         // Un PATCH qui touche titre, description et parent publie trois faits distincts :
         // ce sont trois decisions, meme si l'appelant les a groupees dans une requete.
         $this->eventBus->publishAll($category->releaseEvents());
+    }
+
+    private function move(Category $category, ?Category $parent, DateTimeImmutable $now): void
+    {
+        $parentId = $parent?->getId();
+        $changesParent = null !== $parentId && true !== $category->getParentId()?->equals($parentId);
+        $parentIsDescendant = null !== $parentId && $this->repository->isDescendantOf($parentId, $category->getId());
+
+        $category->moveTo($parentId, $parentIsDescendant, $now);
+
+        if (null !== $parent && $changesParent) {
+            $parent->receiveChild($now);
+            $this->repository->save($parent);
+        }
     }
 }

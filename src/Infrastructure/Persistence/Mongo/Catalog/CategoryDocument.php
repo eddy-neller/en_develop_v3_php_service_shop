@@ -15,6 +15,10 @@ use Gedmo\Tree\Document\MongoDB\Repository\MaterializedPathRepository;
  * `hasChildren` n'est volontairement pas un champ : il se deduit de l'existence d'un
  * document referencant cette categorie comme parent. Le stocker creerait un second etat
  * a maintenir.
+ *
+ * `version` protege ce qui se decide sur le contenu d'une categorie : son nombre de produits, sa
+ * suppression quand elle est vide, sa place dans l'arbre. Deux ecritures simultanees, et la seconde
+ * est refusee puis rejouee par `MongoTransactional`.
  */
 #[Gedmo\Tree(type: 'materializedPath')]
 #[MongoDB\Document(collection: 'category', repositoryClass: MaterializedPathRepository::class)]
@@ -58,4 +62,8 @@ class CategoryDocument
 
     #[MongoDB\Field(type: 'date_immutable')]
     public DateTimeImmutable $updatedAt;
+
+    #[MongoDB\Version]
+    #[MongoDB\Field(type: 'int')]
+    public ?int $version = null;
 }

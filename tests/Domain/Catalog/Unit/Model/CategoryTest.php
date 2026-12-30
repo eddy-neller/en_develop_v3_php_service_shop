@@ -142,6 +142,17 @@ final class CategoryTest extends TestCase
         $category->moveTo(CategoryId::fromString(self::PARENT_ID), true, new DateTimeImmutable('2025-01-02 10:00:00'));
     }
 
+    public function testReceiveChildMakesTheCategoryAParentAndTouchesUpdatedAt(): void
+    {
+        $category = $this->createCategory();
+        $now = new DateTimeImmutable('2025-01-02 10:00:00');
+
+        $category->receiveChild($now);
+
+        $this->assertTrue($category->hasChildren());
+        $this->assertSame($now, $category->getUpdatedAt());
+    }
+
     public function testIncreaseProductCountIncrementsAndTouchesUpdatedAt(): void
     {
         $category = $this->createCategory();

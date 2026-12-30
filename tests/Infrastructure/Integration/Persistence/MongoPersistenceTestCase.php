@@ -133,6 +133,34 @@ abstract class MongoPersistenceTestCase extends KernelTestCase
         return null;
     }
 
+    /**
+     * Joue une operation qu'une autre ecriture devance : `$meanwhile` ecrit directement en base, comme un
+     * autre processus, apres ce que l'operation a lu et avant ce qu'elle enregistre. Au premier essai
+     * seulement.
+     *
+     * @template T
+     *
+     * @param callable():T $operation
+     *
+     * @return array{T, int} le resultat, et le nombre d'essais
+     */
+    protected function raced(callable $operation, callable $meanwhile): array
+    {
+        $attempts = 0;
+
+        $result = $this->transactional->transactional(static function () use ($operation, $meanwhile, &$attempts) {
+            $result = $operation();
+
+            if (1 === ++$attempts) {
+                $meanwhile();
+            }
+
+            return $result;
+        });
+
+        return [$result, $attempts];
+    }
+
     protected function database(): Database
     {
         return $this->documentManager->getClient()

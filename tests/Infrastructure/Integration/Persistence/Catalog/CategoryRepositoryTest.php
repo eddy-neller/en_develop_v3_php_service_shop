@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Integration\Persistence\Catalog;
 
+use App\Domain\Catalog\Exception\CategoryNotEmptyException;
+use App\Domain\Catalog\Exception\CategoryNotFoundException;
 use App\Domain\Catalog\Model\Category;
+use App\Domain\Catalog\ValueObject\CategoryId;
 use App\Infrastructure\Persistence\Mongo\Catalog\CategoryDocument;
 use App\Tests\Infrastructure\Integration\Persistence\MongoPersistenceTestCase;
 use DateTimeImmutable;
@@ -171,6 +174,99 @@ final class CategoryRepositoryTest extends MongoPersistenceTestCase
         self::assertNull($this->categories->findById($category->getId()));
     }
 
+    /**
+     * Deux produits crees au meme instant comptent pour deux.
+     */
+    public function testTheProductCountKeepsTheOtherProduct(): void
+    {
+        $id = $this->saveACategory('Amplis')->getId();
+
+        [$count, $attempts] = $this->raced(
+            function () use ($id): int {
+                $category = $this->categories->findById($id) ?? throw new CategoryNotFoundException();
+                $category->increaseProductCount(new DateTimeImmutable());
+
+                $this->categories->save($category);
+
+                return $category->getProductCount();
+            },
+            fn () => $this->change($id, ['$inc' => ['version' => 1, 'nbProduct' => 1]]),
+        );
+
+        self::assertSame([2, 2], [$count, $attempts]);
+        self::assertSame(1, $this->database()->selectCollection('category')->countDocuments(['nbProduct' => 2]));
+    }
+
+    /**
+     * Le produit arrive entre la lecture d'une categorie vide et sa suppression : sans categorie, il
+     * serait introuvable et impossible a supprimer.
+     */
+    public function testACategoryThatReceivesAProductMeanwhileIsNotDeleted(): void
+    {
+        $id = $this->saveACategory('Amplis')->getId();
+
+        try {
+            $this->raced(
+                fn () => $this->deleteCategory($id),
+                fn () => $this->change($id, ['$inc' => ['version' => 1, 'nbProduct' => 1]]),
+            );
+            self::fail('La categorie a ete supprimee avec son produit.');
+        } catch (CategoryNotEmptyException) {
+            self::assertSame(1, $this->database()->selectCollection('category')->countDocuments(['nbProduct' => 1]));
+        }
+    }
+
+    /**
+     * Gedmo Tree supprime de lui-meme les sous-categories de ce qu'il supprime : celle-ci ne doit pas
+     * partir avec sa parente.
+     */
+    public function testACategoryThatReceivesAChildMeanwhileIsNotDeleted(): void
+    {
+        $parentId = $this->saveACategory('Amplis')->getId();
+        $other = $this->saveACategory('Amplis a lampes');
+
+        try {
+            $this->raced(
+                fn () => $this->deleteCategory($parentId),
+                function () use ($parentId, $other): void {
+                    $this->change($parentId, ['$inc' => ['version' => 1]]);
+                    $this->change($other->getId(), ['$set' => [
+                        'parent' => $parentId->toString(),
+                        'path' => $parentId->toString() . '/' . $other->getId()->toString() . '/',
+                        'level' => 2,
+                    ]]);
+                },
+            );
+            self::fail('La categorie a ete supprimee avec sa sous-categorie.');
+        } catch (CategoryNotEmptyException) {
+            self::assertSame(2, $this->database()->selectCollection('category')->countDocuments([]));
+        }
+    }
+
+    /**
+     * Celles d'avant le numero de version n'en ont pas.
+     */
+    public function testACategorySavedBeforeVersionsExistedCanStillBeChangedAndDeleted(): void
+    {
+        $id = $this->saveACategory('Amplis')->getId();
+        $this->change($id, ['$unset' => ['version' => '']]);
+        $this->documentManager->clear();
+
+        $this->transactional->transactional(function () use ($id): void {
+            $category = $this->categories->findById($id) ?? throw new CategoryNotFoundException();
+            $category->describe(null, new DateTimeImmutable());
+
+            $this->categories->save($category);
+        });
+        self::assertSame(1, $this->database()->selectCollection('category')->countDocuments(['version' => 1]));
+
+        $this->change($id, ['$unset' => ['version' => '']]);
+        $this->documentManager->clear();
+        $this->transactional->transactional(fn () => $this->deleteCategory($id));
+
+        self::assertSame(0, $this->database()->selectCollection('category')->countDocuments([]));
+    }
+
     public function testFindTreeByIdBatchLoadsTheHasChildrenStateOfDirectChildren(): void
     {
         $root = $this->aCategory('Root');
@@ -200,5 +296,32 @@ final class CategoryRepositoryTest extends MongoPersistenceTestCase
 
         self::assertFalse($children['Leaf']->hasChildren());
         self::assertTrue($children['Branch']->hasChildren());
+    }
+
+    private function saveACategory(string $title): Category
+    {
+        $category = $this->aCategory($title);
+        $this->transactional->transactional(fn () => $this->categories->save($category));
+        $this->documentManager->clear();
+
+        return $category;
+    }
+
+    private function deleteCategory(CategoryId $id): void
+    {
+        $category = $this->categories->findById($id) ?? throw new CategoryNotFoundException();
+        $category->delete(new DateTimeImmutable());
+
+        $this->categories->delete($category);
+    }
+
+    /**
+     * Ecrit directement en base, comme un autre processus.
+     *
+     * @param array<string, mixed> $update
+     */
+    private function change(CategoryId $id, array $update): void
+    {
+        $this->database()->selectCollection('category')->updateOne(['_id' => $id->toString()], $update);
     }
 }

@@ -74,11 +74,6 @@ final class CreateCategoryByAdminTest extends TestCase
         $slug = Slug::fromString('my-category');
         $parent = $this->createCategory($parentId, 'Parent category', 'parent-category');
         $category = $this->createCategory($categoryId, $title, $slug->toString(), $description, $parentId);
-        $categoryItem = CategoryItem::fromCategory(
-            category: $category,
-            parent: $parent,
-            children: [],
-        );
 
         $command = new CreateCategoryByAdminCommand(
             title: $title,
@@ -109,19 +104,12 @@ final class CreateCategoryByAdminTest extends TestCase
             ->with($parentId)
             ->willReturn($parent);
 
-        $this->repository->expects($this->once())
+        $saved = [];
+        $this->repository->expects($this->exactly(2))
             ->method('save')
-            ->with($this->callback(function (Category $category) use ($categoryId, $title, $description, $slug, $parentId, $now): bool {
-                return $category->getId()->equals($categoryId)
-                    && $category->getTitle()->toString() === $title
-                    && $category->getSlug()->equals($slug)
-                    && $category->getDescription()?->equals($description)
-                    && $category->getParentId()?->equals($parentId)
-                    && $category->getCreatedAt() === $now
-                    && $category->getUpdatedAt() === $now
-                    && 0 === $category->getProductCount()
-                    && 0 === $category->getLevel();
-            }));
+            ->willReturnCallback(static function (Category $category) use (&$saved): void {
+                $saved[] = $category;
+            });
 
         $this->repository->expects($this->once())
             ->method('findTreeById')
@@ -136,7 +124,20 @@ final class CreateCategoryByAdminTest extends TestCase
 
         $output = $this->handler->handle($command);
 
-        $this->assertEquals($categoryItem, $output);
+        $this->assertEquals(CategoryItem::fromCategory(
+            category: $category,
+            parent: $parent,
+            children: [],
+        ), $output);
+
+        [$created, $savedParent] = $saved;
+        $this->assertSame([$title, $slug, $now, $now], [$created->getTitle()->toString(), $created->getSlug(), $created->getCreatedAt(), $created->getUpdatedAt()]);
+        $this->assertEquals([$categoryId, $description, $parentId], [$created->getId(), $created->getDescription(), $created->getParentId()]);
+        $this->assertSame([0, 0], [$created->getProductCount(), $created->getLevel()]);
+
+        // La parente est enregistree elle aussi : sa suppression simultanee doit echouer.
+        $this->assertSame($parent, $savedParent);
+        $this->assertSame([true, $now], [$parent->hasChildren(), $parent->getUpdatedAt()]);
     }
 
     public function testHandleThrowsWhenParentNotFound(): void

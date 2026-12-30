@@ -175,6 +175,19 @@ grep -rn '^use Doctrine' src/ | grep -v 'src/Infrastructure/Persistence'
 - **aucun `flush()` dans un repository.** L'ODM ne rend transactionnelles que les opérations d'un
   même flush : en ajouter un casserait l'atomicité sans faire échouer un seul test existant.
 
+### Un document dont le contenu décide porte une version
+
+Les lectures d'un cas d'usage se font hors transaction : entre la lecture et le flush, une autre requête
+peut avoir écrit. Un document dont le contenu sert à décider — compteur, plafond, « est-elle vide ? »,
+place dans l'arbre — porte donc un `#[MongoDB\Version]` (`?int $version = null`, pour les documents
+enregistrés avant lui). C'est le cas de la catégorie, du produit, du client et du panier.
+
+- Le perdant est refusé, puis `MongoTransactional` rejoue son opération entière.
+- L'ODM ne compare pas la version à la suppression : `VersionedRemovalListener` le fait.
+- Une décision qui porte sur **un autre** document doit aussi écrire celui-ci : ajouter ou déplacer une
+  sous-catégorie enregistre la parente (`Category::receiveChild()`). Sans cela, la parente se supprime au
+  même instant, et deux déplacements croisés font une boucle.
+
 Détail et garde-fou : [`docs/src/Infrastructure/Persistence/Mongo/MongoTransactional.md`](../../docs/src/Infrastructure/Persistence/Mongo/MongoTransactional.md).
 
 ### Ce que la base ne fait plus pour nous

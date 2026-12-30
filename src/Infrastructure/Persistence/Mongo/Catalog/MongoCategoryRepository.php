@@ -15,6 +15,9 @@ use Ramsey\Uuid\Uuid;
 
 final readonly class MongoCategoryRepository implements CategoryRepositoryInterface
 {
+    /** Un chemin qu'aucune categorie ne porte : les vrais sont faits d'identifiants. */
+    private const string NO_BRANCH = '-';
+
     public function __construct(
         private DocumentManager $documentManager,
         private UuidGeneratorInterface $uuidGenerator,
@@ -88,6 +91,11 @@ final readonly class MongoCategoryRepository implements CategoryRepositoryInterf
         if (null === $document) {
             return;
         }
+
+        // Gedmo Tree supprime tout ce qui est range sous ce chemin. L'agregat a deja verifie que la
+        // categorie est vide : la cascade n'emporterait qu'une sous-categorie arrivee entre-temps, et la
+        // categorie elle-meme une seconde fois, ce que sa version refuse.
+        $document->path = self::NO_BRANCH;
 
         $this->documentManager->remove($document);
     }

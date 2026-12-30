@@ -8,7 +8,6 @@ use App\Domain\Customer\Model\Customer;
 use App\Domain\Customer\ValueObject\AddressId;
 use App\Domain\Customer\ValueObject\CustomerId;
 use App\Domain\Customer\ValueObject\UserAccountId;
-use App\Domain\SharedKernel\Exception\ConcurrentModificationException;
 use App\Tests\Infrastructure\Integration\Persistence\MongoPersistenceTestCase;
 use DateTimeImmutable;
 use Throwable;
@@ -142,7 +141,7 @@ final class CustomerRepositoryTest extends MongoPersistenceTestCase
      * verrou protege reellement, c'est l'intervalle entre la lecture de **ce** processus et
      * son flush — pendant lequel un autre processus a commite.
      */
-    public function testAWriteLosingTheRaceIsRejectedAsAConflict(): void
+    public function testAWriteLosingTheRaceKeepsTheOther(): void
     {
         $customer = $this->aCustomer();
         $this->transactional->transactional(function () use ($customer): void {
@@ -150,31 +149,22 @@ final class CustomerRepositoryTest extends MongoPersistenceTestCase
         });
         $this->documentManager->clear();
 
-        // Ce processus lit l'agregat : le document est desormais gere, a sa version courante.
-        $mine = $this->customers->findById($customer->getId());
-        self::assertNotNull($mine);
-
-        // Un autre processus commite entre-temps, hors de portee de l'ODM.
-        $this->database()->selectCollection('customer')->updateOne(
-            ['_id' => $customer->getId()->toString()],
-            ['$inc' => ['version' => 1], '$set' => ['status' => 2]],
+        [, $attempts] = $this->raced(
+            function () use ($customer): void {
+                $mine = $this->customers->findById($customer->getId());
+                self::assertNotNull($mine);
+                $this->addAddress($mine, 'Domicile', new DateTimeImmutable('2025-02-01 10:00:00'));
+                $this->customers->save($mine);
+            },
+            fn () => $this->database()->selectCollection('customer')->updateOne(
+                ['_id' => $customer->getId()->toString()],
+                ['$inc' => ['version' => 1], '$set' => ['status' => 2]],
+            ),
         );
 
-        $this->addAddress($mine, 'Domicile', new DateTimeImmutable('2025-02-01 10:00:00'));
-
-        $failed = null;
-
-        try {
-            $this->transactional->transactional(function () use ($mine): void {
-                $this->customers->save($mine);
-            });
-        } catch (Throwable $exception) {
-            $failed = $exception;
-        }
-
-        self::assertInstanceOf(ConcurrentModificationException::class, $failed);
-        // L'ecriture de l'autre processus n'a pas ete ecrasee.
-        self::assertSame(1, $this->countIn('customer', ['status' => 2]));
+        self::assertSame(2, $attempts);
+        // L'adresse est ajoutee, et l'ecriture de l'autre processus n'a pas ete ecrasee.
+        self::assertSame(1, $this->countIn('customer', ['status' => 2, 'addresses.label' => 'Domicile']));
     }
 
     public function testFindByUserAccountIdResolvesTheCustomer(): void

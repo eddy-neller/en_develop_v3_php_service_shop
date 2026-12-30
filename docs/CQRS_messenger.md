@@ -153,7 +153,9 @@ produit, l'incrément de `nbProduct` de sa catégorie et la ligne d'outbox de `P
 sont validés ensemble — c'est pour cette dernière que `MongoDomainEventBus` `persist()` au lieu
 d'écrire par le pilote. Les lectures dans le
 callback restent hors transaction ; les index uniques MongoDB, posés par `make db-index`, assurent
-l'unicité réelle face à la concurrence. Le replica set `rs0` de `docker-compose.yaml` est donc un
+l'unicité réelle face à la concurrence, et la version des documents ce qui se décide sur leur contenu.
+Une commande devancée par une autre est rejouée :
+[`MongoTransactional`](src/Infrastructure/Persistence/Mongo/MongoTransactional.md). Le replica set `rs0` de `docker-compose.yaml` est donc un
 prérequis fonctionnel, pas une option de haute disponibilité.
 
 ## Diagnostic

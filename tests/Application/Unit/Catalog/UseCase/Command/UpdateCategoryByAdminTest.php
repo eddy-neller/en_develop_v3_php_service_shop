@@ -108,9 +108,12 @@ final class UpdateCategoryByAdminTest extends TestCase
             ->with('New title')
             ->willReturn($slug);
 
-        $this->repository->expects($this->once())
+        $saved = [];
+        $this->repository->expects($this->exactly(2))
             ->method('save')
-            ->with($category);
+            ->willReturnCallback(static function (Category $category) use (&$saved): void {
+                $saved[] = $category;
+            });
 
         $this->repository->expects($this->once())
             ->method('findTreeById')
@@ -131,6 +134,46 @@ final class UpdateCategoryByAdminTest extends TestCase
         $this->assertSame('New description', $category->getDescription()?->toString());
         $this->assertTrue($category->getParentId()?->equals($parentId));
         $this->assertSame($now, $category->getUpdatedAt());
+
+        // La nouvelle parente est enregistree elle aussi : sa suppression, ou son deplacement sous
+        // cette meme categorie, doit echouer.
+        $this->assertContains($category, $saved);
+        $this->assertContains($parent, $saved);
+        $this->assertSame([true, $now], [$parent->hasChildren(), $parent->getUpdatedAt()]);
+    }
+
+    /**
+     * Le formulaire de l'admin renvoie la parente meme quand elle n'a pas change.
+     */
+    public function testHandleLeavesTheParentAloneWhenItIsTheSame(): void
+    {
+        $categoryId = CategoryId::fromString(self::CATEGORY_ID);
+        $parentId = CategoryId::fromString(self::PARENT_ID);
+        $category = $this->createCategory($categoryId, 'Title', 'title');
+        $category->moveTo($parentId, false, new DateTimeImmutable('2024-01-02 12:00:00'));
+
+        $parent = $this->createCategory($parentId, 'Parent', 'parent');
+
+        $this->repository->expects($this->exactly(2))
+            ->method('findById')
+            ->willReturnCallback(static fn (CategoryId $id): Category => $id->equals($categoryId) ? $category : $parent);
+        $this->repository->expects($this->once())->method('save')->with($category);
+        $this->repository->expects($this->once())->method('findTreeById')
+            ->willReturn(['category' => $category, 'parent' => $parent, 'children' => []]);
+        $this->clock->expects($this->once())->method('now')->willReturn(new DateTimeImmutable('2024-02-01 12:00:00'));
+        $this->slugGenerator->expects($this->never())->method('generate');
+        $this->transactional->expects($this->once())->method('transactional')
+            ->willReturnCallback(static fn (callable $callback) => $callback());
+
+        $this->handler->handle(new UpdateCategoryByAdminCommand(
+            categoryId: $categoryId->toString(),
+            title: null,
+            description: null,
+            parentId: $parentId->toString(),
+            parentProvided: true,
+        ));
+
+        $this->assertFalse($parent->hasChildren());
     }
 
     public function testHandleUpdatesOnlyProvidedFields(): void

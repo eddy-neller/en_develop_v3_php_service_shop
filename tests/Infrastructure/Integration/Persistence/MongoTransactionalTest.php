@@ -16,6 +16,7 @@ use App\Domain\SharedKernel\Exception\ConflictInterface;
 use DateTimeImmutable;
 use Doctrine\ODM\MongoDB\LockException;
 use Generator;
+use MongoDB\BSON\UTCDateTime;
 use MongoDB\Driver\Exception\ServerException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -155,16 +156,21 @@ final class MongoTransactionalTest extends MongoPersistenceTestCase
      * propre contenu (plafond d'adresses, fusion de lignes de panier) sont proteges par un
      * `#[MongoDB\Version]`. Le perdant d'une course voit alors l'ODM lever une
      * `LockException` : non traduite, elle sortirait en **500** et accuserait le serveur
-     * d'un conflit ordinaire que le client n'a qu'a rejouer.
+     * d'un conflit ordinaire. L'operation est rejouee ; le client ne voit que celle qui echoue a
+     * chaque essai.
      */
-    public function testALockFailureSurfacesAsAConflictAndNotAsAServerError(): void
+    public function testALockFailureIsRetriedThenSurfacesAsAConflict(): void
     {
-        $failed = $this->transactionalFailure(function (): void {
+        $attempts = 0;
+
+        $failed = $this->transactionalFailure(function () use (&$attempts): void {
+            ++$attempts;
             $this->categories->save($this->aCategory('Guitares'));
 
             throw LockException::lockFailed(null);
         });
 
+        self::assertSame(12, $attempts);
         self::assertInstanceOf(ConcurrentModificationException::class, $failed);
         self::assertInstanceOf(ConflictInterface::class, $failed);
         self::assertInstanceOf(LockException::class, $failed->getPrevious());
@@ -212,26 +218,39 @@ final class MongoTransactionalTest extends MongoPersistenceTestCase
     }
 
     /**
-     * Deux premiers ajouts au panier : rien n'est « deja pris » pour le client, il n'a qu'a recommencer.
+     * Deux premiers ajouts au panier : le second essai trouve le panier que l'autre vient de creer.
      */
-    public function testASecondCartForTheSameCustomerIsToBeRetried(): void
+    public function testASecondCartForTheSameCustomerBecomesTheFirst(): void
     {
         $customerId = $this->customers->nextIdentity();
+        $otherId = $this->carts->nextIdentity();
+        $now = new DateTimeImmutable();
 
-        $failed = $this->transactionalFailure(function () use ($customerId): void {
-            $this->carts->save(Cart::create($this->carts->nextIdentity(), $customerId, new DateTimeImmutable()));
-            // `save()` a cherche le panier du client et n'en a pas trouve : l'autre arrive juste apres.
-            $this->database()->selectCollection('cart')->insertOne(['_id' => 'x', 'customerId' => $customerId->toString()]);
-        });
+        [$cart, $attempts] = $this->raced(
+            function () use ($customerId, $now): Cart {
+                $cart = $this->carts->findByOwner($customerId) ?? Cart::create($this->carts->nextIdentity(), $customerId, $now);
+                $this->carts->save($cart);
 
-        self::assertInstanceOf(ConcurrentModificationException::class, $failed);
-        self::assertInstanceOf(ServerException::class, $failed->getPrevious());
+                return $cart;
+            },
+            fn () => $this->database()->selectCollection('cart')->insertOne([
+                '_id' => $otherId->toString(),
+                'customerId' => $customerId->toString(),
+                'lines' => [],
+                'createdAt' => new UTCDateTime($now),
+                'updatedAt' => new UTCDateTime($now),
+                'version' => 1,
+            ]),
+        );
+
+        self::assertSame([$otherId->toString(), 2], [$cart->getId()->toString(), $attempts]);
+        self::assertSame(1, $this->countIn('cart', []));
     }
 
     /**
      * L'autre ecriture n'est pas encore validee : MongoDB ne sait pas si la valeur sera prise.
      */
-    public function testAWriteThatMeetsAnotherOneInProgressIsToBeRetried(): void
+    public function testAWriteThatMeetsAnotherOneInProgressIsAConflict(): void
     {
         $session = $this->documentManager->getClient()->startSession();
         $session->startTransaction();
@@ -266,12 +285,16 @@ final class MongoTransactionalTest extends MongoPersistenceTestCase
      */
     public function testAnyOtherFailureIsLeftUntouched(): void
     {
-        $failed = $this->transactionalFailure(function (): void {
+        $attempts = 0;
+        $failed = $this->transactionalFailure(function () use (&$attempts): void {
+            ++$attempts;
+
             throw new RuntimeException('regle metier violee');
         });
 
         self::assertInstanceOf(RuntimeException::class, $failed);
-        self::assertSame('regle metier violee', $failed->getMessage());
+        // Une seule fois : la rejouer donnerait la meme erreur.
+        self::assertSame(['regle metier violee', 1], [$failed->getMessage(), $attempts]);
     }
 
     public function testTheCallbackResultIsReturned(): void

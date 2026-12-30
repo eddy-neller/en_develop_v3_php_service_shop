@@ -17,7 +17,9 @@ handler Application
             |       |
             |       `-- commit de tous les documents, ou rollback complet
             |
-            `-- en cas d'erreur : DocumentManager::clear(), puis rethrow
+            +-- devancee par une autre ecriture : DocumentManager::clear(), puis nouvel essai
+            |
+            `-- toute autre erreur : DocumentManager::clear(), puis rethrow
 ```
 
 Le resultat du callback est retourne sans transformation. Toute exception provenant du callback ou du `flush()` est propagee a l'appelant, telle quelle sauf les trois refus de la section suivante. Avant cette propagation, `clear()` detache les documents encore suivis par l'ODM : un `persist()` effectue avant l'echec ne peut pas etre emporte par le flush d'une requete ulterieure.
@@ -36,11 +38,21 @@ Deux requetes simultanees passent toutes les deux le controle du handler (« ce 
 
 | Refus | Exemple | Exception levee |
 |---|---|---|
-| verrou optimiste (`LockException`) | deux adresses ajoutees en meme temps | `ConcurrentModificationException` |
+| verrou optimiste (`LockException`) | deux adresses ajoutees en meme temps, a chaque essai | `ConcurrentModificationException` |
 | ecriture d'une autre transaction en cours (code 112) | la meme creation envoyee deux fois | `ConcurrentModificationException` |
 | index unique (code 11000) | « Éclair » puis « eclair » : deux titres, un seul slug | celle de l'index, dans `UNIQUE_INDEXES` |
 
 Un index unique ajoute au mapping s'ajoute aussi a `UNIQUE_INDEXES` ; sinon son refus reste un 500. L'inbox (`processed_event_uniq`) en est absente expres : ses appelants sont des workers, que Messenger fait recommencer.
+
+## Une operation devancee est rejouee
+
+Deux administrateurs ajoutent un produit a la meme categorie au meme instant. Les deux lisent « 4 produits » et veulent ecrire 5. La version de la categorie laisse passer le premier et refuse le second, qui recommence : il relit 5 et ecrit 6. Personne n'a rien vu.
+
+- Est rejouee l'operation qui finit en `ConcurrentModificationException`, douze essais au plus, avec une attente au hasard de 0 a 30 ms entre deux. Au-dela, le client recoit le 409.
+- L'admin en depend : sa suppression groupee envoie une requete par produit, toutes en meme temps, et chacune change le compteur de la meme categorie.
+- L'operation relit tout ce qu'elle modifie. Un agregat lu **avant** l'appel serait enregistre tel quel au second essai et ecraserait l'autre ecriture, sans erreur.
+
+La version n'est comparee par l'ODM que lorsqu'il modifie un document. [`VersionedRemovalListener`](../../../../../src/Infrastructure/Persistence/Mongo/VersionedRemovalListener.php) fait de meme a la suppression : sans lui, une categorie lue vide partait avec le produit ajoute entre-temps, qui n'avait plus de categorie et ne pouvait plus etre ni lu ni supprime.
 
 ## Prerequis MongoDB
 

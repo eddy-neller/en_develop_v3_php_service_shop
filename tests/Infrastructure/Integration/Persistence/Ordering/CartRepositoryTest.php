@@ -8,7 +8,6 @@ use App\Domain\Catalog\ValueObject\ProductId;
 use App\Domain\Customer\ValueObject\CustomerId;
 use App\Domain\Ordering\Model\Cart;
 use App\Domain\Ordering\ValueObject\CartLineQuantity;
-use App\Domain\SharedKernel\Exception\ConcurrentModificationException;
 use App\Infrastructure\Persistence\Mongo\Ordering\CartDocument;
 use App\Tests\Infrastructure\Integration\Persistence\MongoPersistenceTestCase;
 use DateTimeImmutable;
@@ -111,7 +110,11 @@ final class CartRepositoryTest extends MongoPersistenceTestCase
         self::assertSame(1, $this->countIn('cart', ['customerId' => self::CUSTOMER_ID]));
     }
 
-    public function testAWriteLosingTheRaceIsRejectedAsAConflict(): void
+    /**
+     * Un autre onglet vide le panier au meme instant : la ligne s'ajoute au panier vide, elle ne ramene
+     * pas l'ancienne.
+     */
+    public function testAWriteLosingTheRaceKeepsTheOther(): void
     {
         $cart = $this->aCart();
         $this->addLine($cart, self::PRODUCT_A, 1);
@@ -120,28 +123,22 @@ final class CartRepositoryTest extends MongoPersistenceTestCase
         });
         $this->documentManager->clear();
 
-        $mine = $this->carts->findByOwner(CustomerId::fromString(self::CUSTOMER_ID));
-        self::assertNotNull($mine);
-
-        // Un autre processus ajoute sa propre ligne et commite.
-        $this->database()->selectCollection('cart')->updateOne(
-            ['customerId' => self::CUSTOMER_ID],
-            ['$inc' => ['version' => 1]],
-        );
-
-        $this->addLine($mine, self::PRODUCT_B, 4);
-
-        $failed = null;
-
-        try {
-            $this->transactional->transactional(function () use ($mine): void {
+        [, $attempts] = $this->raced(
+            function (): void {
+                $mine = $this->carts->findByOwner(CustomerId::fromString(self::CUSTOMER_ID));
+                self::assertNotNull($mine);
+                $this->addLine($mine, self::PRODUCT_B, 4);
                 $this->carts->save($mine);
-            });
-        } catch (Throwable $exception) {
-            $failed = $exception;
-        }
+            },
+            fn () => $this->database()->selectCollection('cart')->updateOne(
+                ['customerId' => self::CUSTOMER_ID],
+                ['$inc' => ['version' => 1], '$set' => ['lines' => []]],
+            ),
+        );
+        $this->documentManager->clear();
 
-        self::assertInstanceOf(ConcurrentModificationException::class, $failed);
+        $lines = $this->carts->findByOwner(CustomerId::fromString(self::CUSTOMER_ID))?->getLines() ?? [];
+        self::assertSame([2, 1, self::PRODUCT_B], [$attempts, count($lines), $lines[0]->getProductId()->toString()]);
     }
 
     public function testFindByOwnerReturnsNullWhenThereIsNoCart(): void

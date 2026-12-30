@@ -11,14 +11,14 @@ use Throwable;
  *
  * Elle existe parce que MongoDB n'a pas de `SELECT … FOR UPDATE` : la ou PostgreSQL
  * serialisait les ecrivains par un verrou pessimiste, les agregats dont l'etat depend de
- * leur propre contenu — le plafond d'adresses d'un client, la fusion de lignes d'un panier —
- * sont proteges par un **verrou optimiste** pose en persistance. Le perdant est rejete, il
+ * leur propre contenu — le plafond d'adresses d'un client, la fusion de lignes d'un panier,
+ * le nombre de produits d'une categorie — sont proteges par un **verrou optimiste** pose en persistance. Le perdant est rejete, il
  * n'ecrase pas.
  *
  * Le domaine ne la leve jamais lui-meme : elle est traduite depuis l'infrastructure par
  * `MongoTransactional`, pour que le nom Doctrine ne franchisse pas la frontiere de couche.
- * Cote HTTP elle vaut **409**, comme tout `ConflictInterface` : rejouer la requete est la
- * bonne reaction, et elle a de bonnes chances d'aboutir.
+ * Il rejoue l'operation : l'exception ne sort que si elle est devancee a chaque essai. Cote HTTP elle
+ * vaut alors **409**, comme tout `ConflictInterface`, et renvoyer la requete reste la bonne reaction.
  */
 final class ConcurrentModificationException extends DomainException implements ConflictInterface
 {

@@ -42,23 +42,28 @@ final readonly class CreateCategoryByAdminCommandHandler implements CommandHandl
                 throw new CategoryTitleAlreadyUsedException();
             }
 
-            if (null !== $parentId) {
-                $parent = $this->repository->findById($parentId);
-                if (null === $parent) {
-                    throw new CategoryNotFoundException('Parent category not found.');
-                }
+            $parent = null === $parentId ? null : $this->repository->findById($parentId);
+            if (null !== $parentId && null === $parent) {
+                throw new CategoryNotFoundException('Parent category not found.');
             }
 
+            $now = $this->clock->now();
             $category = Category::create(
                 id: $id,
                 title: $title,
                 slug: $slug,
-                now: $this->clock->now(),
+                now: $now,
                 parentId: $parentId,
                 description: $description,
             );
 
             $this->repository->save($category);
+
+            if (null !== $parent) {
+                $parent->receiveChild($now);
+                $this->repository->save($parent);
+            }
+
             $this->eventBus->publishAll($category->releaseEvents());
         });
 

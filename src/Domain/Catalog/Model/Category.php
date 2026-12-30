@@ -135,6 +135,16 @@ final class Category
         $this->recordEvent(new CategoryMovedEvent($this->id, $parentId, $now));
     }
 
+    /**
+     * Une sous-categorie arrive. La parente est modifiee elle aussi : c'est ce qui empeche de la
+     * supprimer, ou de la deplacer sous cette meme sous-categorie, au meme instant.
+     */
+    public function receiveChild(DateTimeImmutable $now): void
+    {
+        $this->hasChildren = true;
+        $this->touch($now);
+    }
+
     public function increaseProductCount(DateTimeImmutable $now): void
     {
         ++$this->productCount;

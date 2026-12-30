@@ -6,6 +6,8 @@ namespace App\Tests\Presentation\Api\Customer;
 
 use App\Application\Customer\Port\CustomerRepositoryInterface;
 use App\Application\Shared\Port\TransactionalInterface;
+use App\Infrastructure\Persistence\Mongo\Customer\CustomerDocument;
+use MongoDB\Collection;
 use RuntimeException;
 
 trait CustomerTestDataTrait
@@ -30,5 +32,36 @@ trait CustomerTestDataTrait
             'user_member_1' => $this->userIdOf('user_member_1'),
         ]);
         $this->getManager()->clear();
+    }
+
+    /**
+     * Le document tel qu'il est en base, adresses comprises.
+     *
+     * @return array<string, mixed>
+     */
+    protected function stored(string $username): array
+    {
+        $customer = $this->customers()->findOne(
+            ['userAccountId' => $this->userIdOf($username)],
+            ['typeMap' => ['root' => 'array', 'document' => 'array', 'array' => 'array']],
+        );
+        self::assertIsArray($customer);
+
+        // Les dates de MongoDB en texte : deux objets egaux ne sont pas identiques.
+        return json_decode(json_encode($customer, JSON_THROW_ON_ERROR), true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param array<string, mixed> $values
+     */
+    protected function change(string $username, array $values): void
+    {
+        $this->customers()->updateOne(['userAccountId' => $this->userIdOf($username)], ['$set' => $values]);
+        $this->getManager()->clear();
+    }
+
+    protected function customers(): Collection
+    {
+        return $this->getManager()->getDocumentCollection(CustomerDocument::class);
     }
 }

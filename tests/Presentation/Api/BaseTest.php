@@ -16,6 +16,7 @@ use Ramsey\Uuid\Uuid;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\RedirectionExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
@@ -276,6 +277,60 @@ abstract class BaseTest extends ApiTestCase
     protected function userIdOf(string $username): string
     {
         return Uuid::uuid5(Uuid::NAMESPACE_OID, $username)->toString();
+    }
+
+    /**
+     * Une requete et sa reponse entiere, pour comparer celle-ci d'un bloc.
+     *
+     * @param array<string, mixed>|null $payload
+     * @param string|null               $as      l'utilisateur du jeton ; `null` : aucun jeton
+     * @param array<string, string>     $headers
+     *
+     * @return array{int, array<mixed>}
+     */
+    protected function send(string $method, string $path, ?array $payload, ?string $as, array $headers = []): array
+    {
+        $options = ['headers' => $headers];
+
+        if (null !== $payload) {
+            // `{}`, et non `[]`, pour un corps vide.
+            $options += [] === $payload ? ['body' => '{}'] : ['json' => $payload];
+            $options['headers'] += ['Content-Type' => Request::METHOD_PATCH === $method ? 'application/merge-patch+json' : 'application/json'];
+        }
+
+        if (null !== $as) {
+            $options['auth_bearer'] = $this->getToken($as);
+        }
+
+        $response = $this->request($method, $path, $options);
+        self::assertNotNull($response);
+
+        return [$response->getStatusCode(), '' === $response->getContent(false) ? [] : $response->toArray(false)];
+    }
+
+    /**
+     * @param array<string, mixed>|null $payload
+     */
+    protected function fails(string $method, string $path, ?array $payload, ?string $as, int $code, string $detail, string $language = 'en'): void
+    {
+        [$answered, $error] = $this->send($method, $path, $payload, $as, ['Accept-Language' => $language]);
+
+        self::assertSame([$code, $detail], [$answered, $error['detail'] ?? $error['message'] ?? null]);
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array{list<array<string, mixed>>, string, string} la page, le nombre d'elements, de pages
+     */
+    protected function listed(string $path, array $query, ?string $as): array
+    {
+        $response = $this->request(Request::METHOD_GET, $path, (null === $as ? [] : ['auth_bearer' => $this->getToken($as)]) + ['query' => $query]);
+        self::assertNotNull($response);
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        $headers = $response->getHeaders();
+
+        return [$response->toArray(), $headers['x-total-count'][0] ?? '', $headers['x-total-pages'][0] ?? ''];
     }
 
     protected function testSuccess(

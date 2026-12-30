@@ -5,384 +5,499 @@ declare(strict_types=1);
 namespace App\Tests\Presentation\Api\Customer;
 
 use App\Domain\Customer\ValueObject\CustomerStatus;
-use App\Infrastructure\Persistence\Mongo\Customer\CustomerDocument as Customer;
 use App\Tests\Presentation\Api\BaseTest;
+use DateTimeImmutable;
 use Generator;
+use MongoDB\BSON\UTCDateTime;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 
+/**
+ * Ce qu'un administrateur fait des clients : les lister, en creer, les desactiver, les reactiver. Ce
+ * qu'un client fait de ses adresses est dans `AddressTest`.
+ */
 final class CustomerTest extends BaseTest
 {
     use CustomerTestDataTrait;
 
-    protected const string URL_API_OPE = self::URL_API . 'shop/customers';
+    private const string CUSTOMERS = self::URL_API . 'shop/customers';
 
-    public const array CRITERIA_IRI = ['status' => CustomerStatus::ACTIVE];
+    private const string ADDRESSES = self::URL_API . 'shop/me/addresses';
 
-    private const string UNKNOWN_ID = '550e8400-e29b-41d4-a716-446655440099';
+    private const string CART = self::URL_API . 'shop/me/cart';
 
-    private const string INVALID_ID = 'invalid-uuid';
+    /** Un compte dont shop n'a jamais entendu parler. */
+    private const string NEW_ACCOUNT = '0b0f4d2e-5d0c-4a52-9d6b-0d5e6d8b7a11';
 
-    protected ?string $iri;
+    private const string UNKNOWN = self::CUSTOMERS . '/5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f';
+
+    private const string MISFORMATTED = 'The input data is misformatted.';
+
+    private const string SEEDED_AT = '2025-01-01T10:00:00+01:00';
 
     protected function seedTestData(): void
     {
         $this->seedCustomerTestData();
     }
 
-    protected function setUp(): void
+    // ------------------------------------------------------------------ liste
+
+    public function testTheListShowsTheCustomersWithoutTheirAddresses(): void
     {
-        parent::setUp();
-
-        // Aucun compte n'existe ici : le `sub` du jeton est la seule identite d'utilisateur,
-        // et c'est elle que le seeder Customer a posee comme `userAccountId`.
-        $customer = $this->getInstance(Customer::class, [
-            'userAccountId' => $this->userIdOf($this->userMember),
-        ]);
-        self::assertInstanceOf(Customer::class, $customer);
-
-        $this->iri = self::URL_API_OPE . '/' . $customer->id;
-    }
-
-    public static function provideColShopCustomer(): Generator
-    {
-        $assertions = [
-            BaseTest::ASSERTION_TYPE['SERIALIZATION'] => [
-                'hasKey' => ['id', 'userAccountId', 'status', 'accountDeleted', 'createdAt'],
-                'hasNotKey' => ['nbAddress', 'addresses', 'updatedAt'],
-            ],
-        ];
-
-        yield 'Admin: Normal' => [
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN']],
-            $assertions,
-        ];
-
-        yield 'Admin: Pagin' => [
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-                'query' => self::generateQuery(['page' => self::PAGIN_PAGE_ONE, 'ipp' => self::PAGIN_IPP]),
-            ],
-            $assertions,
-        ];
-
-        yield 'Admin: Filter' => [
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-                'query' => self::generateQuery([
-                    'filters' => [
-                        ['filter' => 'search', 'field' => 'status', 'value' => CustomerStatus::ACTIVE],
-                        ['filter' => 'order', 'field' => 'createdAt', 'sort' => 'DESC'],
-                    ],
-                ]),
-            ],
-            $assertions,
-        ];
-    }
-
-    #[DataProvider('provideColShopCustomer')]
-    public function testColShopCustomer(array $options, array $asserts): void
-    {
-        $this->testSuccess(Request::METHOD_GET, self::URL_API_OPE, $options, Response::HTTP_OK, $asserts);
-    }
-
-    /** MongoDB refuse un texte qui n'est pas de l'UTF-8 : le filtre est ignore, la liste revient entiere. */
-    public function testColShopCustomerIgnoresAnUnreadableFilter(): void
-    {
-        $admin = ['auth_bearer' => $this->getToken($this->userAdmin)];
-        $all = $this->request(Request::METHOD_GET, self::URL_API_OPE, $admin)?->toArray();
-        self::assertNotEmpty($all);
-
-        $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, $admin + ['query' => ['userAccountId' => "\xFF"]]);
-
-        self::assertNotNull($response);
-        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        self::assertSame($all, $response->toArray());
-    }
-
-    public static function provideColShopCustomerException(): Generator
-    {
-        yield 'No role' => [
-            [],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNAUTHORIZED, 'message' => 'HTTP 401 returned'],
-        ];
-
-        yield 'Not admin' => [
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER']],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_FORBIDDEN, 'message' => 'Access Denied'],
-        ];
-    }
-
-    #[DataProvider('provideColShopCustomerException')]
-    public function testColShopCustomerException(array $options, array $exception): void
-    {
-        $this->testException(Request::METHOD_GET, self::URL_API_OPE, $options, $exception);
-    }
-
-    public function testCreateShopCustomerSuccess(): void
-    {
-        // `userAccountId` n'est plus valide contre quoi que ce soit : ce service ne connait
-        // aucun compte. N'importe quel UUID encore inutilise fait donc un client valide.
-        $userAccountId = self::UNKNOWN_ID;
-
-        $this->testSuccess(
-            Request::METHOD_POST,
-            self::URL_API_OPE,
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-                'json' => ['userAccountId' => $userAccountId],
-            ],
-            Response::HTTP_CREATED,
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => [
-                    'hasKey' => ['id', 'userAccountId', 'status', 'nbAddress', 'addresses', 'createdAt', 'updatedAt'],
-                ],
-                BaseTest::ASSERTION_TYPE['EQUAL'] => [
-                    'userAccountId' => $userAccountId,
-                    'status' => CustomerStatus::ACTIVE,
-                ],
-            ],
-        );
-    }
-
-    public static function provideCreateCustomerException(): Generator
-    {
-        yield 'Empty' => [
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'], 'json' => []],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'userAccountId: This value should not be blank.'],
-        ];
-
-        yield 'Unused UUID version' => [
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'], 'json' => ['userAccountId' => '01890a5d-ac96-774b-bcce-b302099a8057']],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'userAccountId: This value is not a valid UUID.'],
-        ];
-
-        yield 'Invalid UUID' => [
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'], 'json' => ['userAccountId' => self::INVALID_ID]],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'userAccountId: This value is not a valid UUID.'],
-        ];
-
-        yield 'No role' => [
-            ['json' => ['userAccountId' => self::UNKNOWN_ID]],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNAUTHORIZED, 'message' => 'HTTP 401 returned'],
-        ];
-
-        yield 'Not admin' => [
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER'], 'json' => ['userAccountId' => self::UNKNOWN_ID]],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_FORBIDDEN, 'message' => 'Access Denied'],
-        ];
-    }
-
-    #[DataProvider('provideCreateCustomerException')]
-    public function testCreateCustomerException(array $options, array $exception): void
-    {
-        $this->testException(Request::METHOD_POST, self::URL_API_OPE, $options, $exception);
-    }
-
-    public function testGetShopCustomer(): void
-    {
-        $this->testSuccess(
-            Request::METHOD_GET,
-            $this->iri,
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN']],
-            Response::HTTP_OK,
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => [
-                    'hasKey' => ['id', 'userAccountId', 'status', 'nbAddress', 'addresses', 'createdAt', 'updatedAt'],
-                ],
-            ],
-        );
-    }
-
-    public function testUpdateShopCustomerSuccess(): void
-    {
-        $this->testSuccess(
-            Request::METHOD_PATCH,
-            $this->iri,
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::DISABLED],
-            ],
-            Response::HTTP_OK,
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => [
-                    'hasKey' => ['id', 'userAccountId', 'status', 'nbAddress', 'addresses', 'createdAt', 'updatedAt'],
-                ],
-                BaseTest::ASSERTION_TYPE['EQUAL'] => ['status' => CustomerStatus::DISABLED],
-            ],
-        );
-    }
-
-    public static function provideUpdateCustomerException(): Generator
-    {
-        yield 'No role' => [
-            [
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::DISABLED],
-            ],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNAUTHORIZED, 'message' => 'HTTP 401 returned'],
-        ];
-
-        yield 'Not admin' => [
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER'],
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::DISABLED],
-            ],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_FORBIDDEN, 'message' => 'Access Denied'],
-        ];
-
-        yield 'Invalid status' => [
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => 3],
-            ],
-            ['class' => ClientExceptionInterface::class, 'code' => Response::HTTP_UNPROCESSABLE_ENTITY, 'message' => 'status: The status must be 1 (active) or 2 (disabled).'],
-        ];
-    }
-
-    #[DataProvider('provideUpdateCustomerException')]
-    public function testUpdateCustomerException(array $options, array $exception): void
-    {
-        $this->testException(Request::METHOD_PATCH, $this->iri, $options, $exception);
+        self::assertSame([[$this->shown('user_member')], '1', '1'], $this->listed(self::CUSTOMERS, ['userAccountId' => $this->userIdOf('user_member')], 'user_admin'));
     }
 
     /**
-     * Les operations `/me` resolvent le client par `DisplayMyCustomerQuery`, qui refuse un client
-     * desactive : lecture comme ecriture, panier comme adresses. Operations sans corps, pour que
-     * la validation d'un payload ne reponde pas 422 avant la regle.
-     *
-     * Ce scenario prouve la regle de bout en bout, **pas** l'invalidation du cache : en test, le
-     * cache de queries est un tableau par processus et le noyau reboote entre deux requetes, donc
-     * rien n'y survit. La purge de `customer-of-user-{id}` a la desactivation est garantie par
-     * `DomainEventCacheTagsTest`.
+     * @param array<string, mixed> $query
+     * @param list<string>         $expected
      */
-    public static function provideDisabledCustomerMeOperation(): Generator
+    #[DataProvider('provideLists')]
+    public function testTheCustomersAreListed(array $query, array $expected, string $total = '4', string $pages = '1'): void
     {
-        yield 'Get cart' => [Request::METHOD_GET, self::URL_API . 'shop/me/cart', false];
-        yield 'Clear cart' => [Request::METHOD_DELETE, self::URL_API . 'shop/me/cart', false];
-        yield 'List addresses' => [Request::METHOD_GET, self::URL_API . 'shop/me/addresses', false];
-        yield 'Delete address' => [Request::METHOD_DELETE, self::URL_API . 'shop/me/addresses/', true];
+        $this->prepareTheList();
+
+        self::assertSame([$expected, $total, $pages], $this->names($query));
     }
 
-    #[DataProvider('provideDisabledCustomerMeOperation')]
-    public function testDisabledCustomerLosesAccessToMeOperations(string $method, string $uri, bool $withAddressId): void
+    /**
+     * @return Generator<string, array{0: array<string, mixed>, 1: list<string>, 2?: string, 3?: string}>
+     */
+    public static function provideLists(): Generator
     {
-        if ($withAddressId) {
-            $customer = $this->getInstance(Customer::class, [
-                'userAccountId' => $this->userIdOf($this->userMember),
-            ]);
-            self::assertInstanceOf(Customer::class, $customer);
+        $newest = ['user_moder', 'user_member_1', 'user_admin', 'user_member'];
 
-            $address = $customer->addresses->first();
-            self::assertNotFalse($address);
+        yield 'Newest first' => [[], $newest];
+        yield 'First page' => [['itemsPerPage' => 3], ['user_moder', 'user_member_1', 'user_admin'], '4', '2'];
+        yield 'Second page' => [['itemsPerPage' => 3, 'page' => 2], ['user_member'], '4', '2'];
+        yield 'Beyond the last page' => [['page' => 9], []];
 
-            $uri .= $address->id;
+        foreach (['0', '-1', 'abc', '1.5', ''] as $value) {
+            yield sprintf('Page and size "%s"', $value) => [['page' => $value, 'itemsPerPage' => $value], $newest];
         }
 
-        $this->testSuccess(
-            Request::METHOD_PATCH,
-            $this->iri,
-            [
-                'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::DISABLED],
-            ],
-            Response::HTTP_OK,
-            [BaseTest::ASSERTION_TYPE['EQUAL'] => ['status' => CustomerStatus::DISABLED]],
-        );
+        yield 'Active' => [['status' => CustomerStatus::ACTIVE], ['user_moder', 'user_admin', 'user_member'], '3'];
+        yield 'Disabled' => [['status' => CustomerStatus::DISABLED], ['user_member_1'], '1'];
+        yield 'Status unknown' => [['status' => 3], [], '0', '0'];
+        yield 'Status and page' => [['status' => CustomerStatus::ACTIVE, 'itemsPerPage' => 2, 'page' => 2], ['user_member'], '3', '2'];
 
-        $this->testException($method, $uri, ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER']], [
-            'class' => ClientExceptionInterface::class,
-            'code' => Response::HTTP_FORBIDDEN,
-            // Le message metier, pas un « Access Denied » : le refus vient bien de la regle.
-            'message' => 'Customer is disabled.',
-        ]);
+        yield 'Oldest first' => [['order' => ['createdAt' => 'asc']], array_reverse($newest)];
+        yield 'By status' => [['order' => ['status' => 'desc', 'createdAt' => 'asc']], ['user_member_1', 'user_member', 'user_admin', 'user_moder']];
+
+        // Ce qui ne se lit pas est ignore : la liste revient entiere.
+        yield 'Unreadable status' => [['status' => 'abc'], $newest];
+        yield 'Unreadable account' => [['userAccountId' => "\xFF"], $newest];
+        yield 'Filters given as lists' => [['status' => ['$gt' => 0], 'userAccountId' => ['$ne' => 'x']], $newest];
+        yield 'Unknown filter' => [['accountDeleted' => 'true'], $newest];
+        yield 'Unknown sort' => [['order' => ['username' => 'asc']], $newest];
+        yield 'Unknown direction' => [['order' => ['createdAt' => 'up']], $newest];
     }
 
-    public function testReactivatedCustomerGetsAccessToMeOperationsBack(): void
+    public function testACustomerIsFoundByAccount(): void
+    {
+        $account = $this->userIdOf('user_moder');
+
+        self::assertSame([['user_moder'], '1', '1'], $this->names(['userAccountId' => ' ' . $account . ' ']));
+        self::assertSame([[], '0', '0'], $this->names(['userAccountId' => substr($account, 0, 8)]));
+        self::assertSame([[], '0', '0'], $this->names(['userAccountId' => $account, 'status' => CustomerStatus::DISABLED]));
+    }
+
+    // ------------------------------------------------------------------ fiche
+
+    public function testACustomerIsShownWithTheirAddresses(): void
+    {
+        $this->send(Request::METHOD_POST, self::ADDRESSES, ['name' => 'Bureau'] + self::address(), 'user_member');
+
+        [$code, $customer] = $this->send(Request::METHOD_GET, $this->path('user_member'), null, 'user_admin');
+        $addresses = $this->send(Request::METHOD_GET, self::ADDRESSES, null, 'user_member')[1];
+
+        self::assertSame(Response::HTTP_OK, $code);
+        self::assertGreaterThan(self::SEEDED_AT, $customer['updatedAt']);
+        // La plus recente d'abord.
+        self::assertSame(['Bureau', CustomerTestDataSeeder::SEED_ADDRESS_LABEL], array_column($customer['addresses'], 'name'));
+        self::assertSame([
+            'id' => $this->stored('user_member')['_id'],
+            'userAccountId' => $this->userIdOf('user_member'),
+            'status' => CustomerStatus::ACTIVE,
+            'accountDeleted' => false,
+            'nbAddress' => 2,
+            'addresses' => array_reverse($addresses),
+            'createdAt' => self::SEEDED_AT,
+            'updatedAt' => $customer['updatedAt'],
+        ], $customer);
+    }
+
+    public function testAnIdentifierInUpperCaseIsTheSame(): void
+    {
+        $path = self::CUSTOMERS . '/' . strtoupper((string) $this->stored('user_moder')['_id']);
+
+        self::assertSame($this->userIdOf('user_moder'), $this->send(Request::METHOD_GET, $path, null, 'user_admin')[1]['userAccountId'] ?? null);
+        self::assertSame(Response::HTTP_OK, $this->patchStatus($path, CustomerStatus::DISABLED)[0]);
+        self::assertSame(CustomerStatus::DISABLED, $this->stored('user_moder')['status']);
+    }
+
+    /**
+     * @param array<string, mixed>|null $payload
+     */
+    #[TestWith([Request::METHOD_GET, null])]
+    #[TestWith([Request::METHOD_PATCH, ['status' => CustomerStatus::DISABLED]])]
+    #[TestWith([Request::METHOD_PATCH, ['status' => CustomerStatus::ACTIVE]])]
+    public function testAnUnknownCustomerIsNotFound(string $method, ?array $payload): void
+    {
+        $this->fails($method, self::UNKNOWN, $payload, 'user_admin', Response::HTTP_NOT_FOUND, 'Customer not found.');
+        $this->fails($method, self::UNKNOWN, $payload, 'user_admin', Response::HTTP_NOT_FOUND, 'Client introuvable.', 'fr');
+
+        self::assertSame(Response::HTTP_NOT_FOUND, $this->send($method, self::CUSTOMERS . '/abc', $payload, 'user_admin')[0]);
+    }
+
+    // ------------------------------------------------------------------ creation
+
+    public function testACustomerIsCreated(): void
+    {
+        [$code, $customer] = $this->send(Request::METHOD_POST, self::CUSTOMERS, ['userAccountId' => self::NEW_ACCOUNT], 'user_admin');
+
+        self::assertSame(Response::HTTP_CREATED, $code);
+        self::assertGreaterThan(self::SEEDED_AT, $customer['createdAt']);
+        self::assertSame([
+            'id' => $customer['id'],
+            'userAccountId' => self::NEW_ACCOUNT,
+            'status' => CustomerStatus::ACTIVE,
+            'accountDeleted' => false,
+            'nbAddress' => 0,
+            'addresses' => [],
+            'createdAt' => $customer['createdAt'],
+            'updatedAt' => $customer['createdAt'],
+        ], $customer);
+        self::assertSame([Response::HTTP_OK, $customer], $this->send(Request::METHOD_GET, self::CUSTOMERS . '/' . $customer['id'], null, 'user_admin'));
+    }
+
+    /**
+     * L'annonce du compte s'est perdue, ou n'est pas encore arrivee : l'administrateur cree le client a
+     * sa place, et la personne retrouve sa boutique.
+     */
+    public function testAPersonWhoseCustomerIsCreatedCanUseTheShop(): void
+    {
+        $this->customers()->deleteOne(['userAccountId' => $this->userIdOf('user_member_1')]);
+        $this->fails(Request::METHOD_GET, self::ADDRESSES, null, 'user_member_1', Response::HTTP_NOT_FOUND, 'Client introuvable.', 'fr');
+
+        $this->send(Request::METHOD_POST, self::CUSTOMERS, ['userAccountId' => $this->userIdOf('user_member_1')], 'user_admin');
+
+        self::assertSame([Response::HTTP_OK, []], $this->send(Request::METHOD_GET, self::ADDRESSES, null, 'user_member_1'));
+    }
+
+    /**
+     * L'identifiant est range en minuscules : le compte serait sinon introuvable, et aurait deux clients.
+     */
+    public function testAnAccountInUpperCaseIsTheSame(): void
+    {
+        [$code, $customer] = $this->send(Request::METHOD_POST, self::CUSTOMERS, ['userAccountId' => strtoupper(self::NEW_ACCOUNT)], 'user_admin');
+
+        self::assertSame([Response::HTTP_CREATED, self::NEW_ACCOUNT], [$code, $customer['userAccountId'] ?? null]);
+        $this->fails(Request::METHOD_POST, self::CUSTOMERS, ['userAccountId' => self::NEW_ACCOUNT], 'user_admin', Response::HTTP_CONFLICT, 'Customer already exists for this user account.');
+    }
+
+    public function testTheAdministratorChoosesOnlyTheAccount(): void
+    {
+        $payload = ['userAccountId' => self::NEW_ACCOUNT, 'status' => CustomerStatus::DISABLED, 'accountDeleted' => true, 'nbAddress' => 4, 'createdAt' => self::SEEDED_AT];
+
+        [$code, $customer] = $this->send(Request::METHOD_POST, self::CUSTOMERS, $payload, 'user_admin');
+
+        self::assertSame([Response::HTTP_CREATED, CustomerStatus::ACTIVE, false, 0], [$code, $customer['status'], $customer['accountDeleted'], $customer['nbAddress']]);
+        self::assertGreaterThan(self::SEEDED_AT, $customer['createdAt']);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('provideRefusedCreations')]
+    public function testARefusedCreationStoresNothing(array $payload, int $code, string $detail, string $language = 'en'): void
+    {
+        $this->fails(Request::METHOD_POST, self::CUSTOMERS, $payload, 'user_admin', $code, $detail, $language);
+
+        self::assertSame(4, $this->customers()->countDocuments());
+    }
+
+    /**
+     * @return Generator<string, array{0: array<string, mixed>, 1: int, 2: string, 3?: string}>
+     */
+    public static function provideRefusedCreations(): Generator
+    {
+        $invalid = [Response::HTTP_UNPROCESSABLE_ENTITY, 'userAccountId: This value is not a valid UUID.'];
+        $unreadable = [Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+
+        yield 'Nothing' => [[], Response::HTTP_UNPROCESSABLE_ENTITY, 'userAccountId: This value should not be blank.'];
+        yield 'Nothing, in French' => [[], Response::HTTP_UNPROCESSABLE_ENTITY, 'userAccountId: Cette valeur ne doit pas être vide.', 'fr'];
+        yield 'Empty' => [['userAccountId' => ''], Response::HTTP_UNPROCESSABLE_ENTITY, 'userAccountId: This value should not be blank.'];
+        yield 'Not an identifier' => [['userAccountId' => 'abc'], ...$invalid];
+        yield 'Without its hyphens' => [['userAccountId' => str_replace('-', '', self::NEW_ACCOUNT)], ...$invalid];
+        yield 'Version that no service creates' => [['userAccountId' => '01890a5d-ac96-774b-bcce-b302099a8057'], ...$invalid];
+        yield 'Null' => [['userAccountId' => null], ...$unreadable];
+        yield 'Number' => [['userAccountId' => 12], ...$unreadable];
+        yield 'List' => [['userAccountId' => [self::NEW_ACCOUNT]], ...$unreadable];
+        yield 'An identifier is not chosen' => [['userAccountId' => self::NEW_ACCOUNT, 'id' => self::NEW_ACCOUNT], Response::HTTP_BAD_REQUEST, 'Update is not allowed for this operation.'];
+    }
+
+    #[TestWith(['user_member'])]
+    #[TestWith(['user_member', ['status' => CustomerStatus::DISABLED]])]
+    #[TestWith(['user_member', ['status' => CustomerStatus::DISABLED, 'accountDeleted' => true]])]
+    public function testAnAccountHasOnlyOneCustomer(string $username, array $values = ['status' => CustomerStatus::ACTIVE]): void
+    {
+        $this->change($username, $values);
+        $before = $this->stored($username);
+
+        $this->fails(Request::METHOD_POST, self::CUSTOMERS, ['userAccountId' => $this->userIdOf($username)], 'user_admin', Response::HTTP_CONFLICT, 'Un client existe déjà pour ce compte.', 'fr');
+
+        self::assertSame($before, $this->stored($username));
+        self::assertSame(4, $this->customers()->countDocuments());
+    }
+
+    // ------------------------------------------------------------------ desactivation
+
+    public function testACustomerIsDisabledThenReactivated(): void
     {
         foreach ([CustomerStatus::DISABLED, CustomerStatus::ACTIVE] as $status) {
-            $this->testSuccess(
-                Request::METHOD_PATCH,
-                $this->iri,
-                $this->patchStatus($status),
-                Response::HTTP_OK,
-                [BaseTest::ASSERTION_TYPE['EQUAL'] => ['status' => $status, 'accountDeleted' => false]],
-            );
+            $before = $this->stored('user_member');
+
+            [$code, $customer] = $this->patchStatus($this->path('user_member'), $status);
+
+            self::assertSame([Response::HTTP_OK, $status, false], [$code, $customer['status'] ?? null, $customer['accountDeleted'] ?? null]);
+            // Rien d'autre ne bouge : ni son compte, ni ses adresses.
+            self::assertSame(['status', 'updatedAt', 'version'], array_keys(array_filter(
+                $this->stored('user_member'),
+                static fn (mixed $value, string $field): bool => $value !== $before[$field],
+                ARRAY_FILTER_USE_BOTH,
+            )));
+        }
+    }
+
+    #[TestWith([CustomerStatus::ACTIVE])]
+    #[TestWith([CustomerStatus::DISABLED])]
+    public function testTheSameStatusTwiceChangesNothing(int $status): void
+    {
+        $this->change('user_member', ['status' => $status]);
+        $before = $this->stored('user_member');
+
+        [$code, $customer] = $this->patchStatus($this->path('user_member'), $status);
+
+        self::assertSame([Response::HTTP_OK, $status], [$code, $customer['status'] ?? null]);
+        self::assertSame($before['updatedAt'], $this->stored('user_member')['updatedAt']);
+    }
+
+    /**
+     * Le formulaire de l'admin peut renvoyer tout le client : seul le statut compte.
+     */
+    public function testOnlyTheStatusIsChanged(): void
+    {
+        $customer = $this->send(Request::METHOD_GET, $this->path('user_member'), null, 'user_admin')[1];
+
+        [$code] = $this->send(Request::METHOD_PATCH, $this->path('user_member'), ['status' => CustomerStatus::DISABLED, 'userAccountId' => self::NEW_ACCOUNT, 'accountDeleted' => true, 'addresses' => []] + $customer, 'user_admin');
+
+        self::assertSame(Response::HTTP_OK, $code);
+        $stored = $this->stored('user_member');
+        self::assertSame([CustomerStatus::DISABLED, false, 1], [$stored['status'], $stored['accountDeleted'], count($stored['addresses'])]);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('provideRefusedUpdates')]
+    public function testARefusedUpdateLeavesTheCustomer(array $payload, int $code, string $detail, string $language = 'en'): void
+    {
+        $before = $this->stored('user_member');
+
+        $this->fails(Request::METHOD_PATCH, $this->path('user_member'), $payload, 'user_admin', $code, $detail, $language);
+
+        self::assertSame($before, $this->stored('user_member'));
+    }
+
+    /**
+     * @return Generator<string, array{0: array<string, mixed>, 1: int, 2: string, 3?: string}>
+     */
+    public static function provideRefusedUpdates(): Generator
+    {
+        $invalid = [Response::HTTP_UNPROCESSABLE_ENTITY, 'status: The status must be 1 (active) or 2 (disabled).'];
+        $unreadable = [Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+
+        yield 'Nothing' => [[], Response::HTTP_UNPROCESSABLE_ENTITY, 'status: This value should not be null.'];
+        yield 'Null' => [['status' => null], Response::HTTP_UNPROCESSABLE_ENTITY, 'status: Cette valeur ne doit pas être nulle.', 'fr'];
+        yield 'Unknown' => [['status' => 3], ...$invalid];
+        yield 'Zero' => [['status' => 0], ...$invalid];
+        yield 'Unknown, in French' => [['status' => 3], Response::HTTP_UNPROCESSABLE_ENTITY, 'status: Le statut doit être 1 (actif) ou 2 (désactivé).', 'fr'];
+        yield 'Text' => [['status' => '2'], ...$unreadable];
+        yield 'Boolean' => [['status' => true], ...$unreadable];
+        yield 'Decimal number' => [['status' => 1.5], ...$unreadable];
+        yield 'Identifier of another customer' => [
+            ['id' => '5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f', 'status' => CustomerStatus::DISABLED],
+            Response::HTTP_BAD_REQUEST,
+            'The iri "/api/shop/customers/5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f" does not reference the correct resource.',
+        ];
+    }
+
+    public function testACustomerWhoseAccountIsDeletedStaysDisabled(): void
+    {
+        $this->change('user_member', ['status' => CustomerStatus::DISABLED, 'accountDeleted' => true]);
+        $before = $this->stored('user_member');
+
+        $this->fails(
+            Request::METHOD_PATCH,
+            $this->path('user_member'),
+            ['status' => CustomerStatus::ACTIVE],
+            'user_admin',
+            Response::HTTP_CONFLICT,
+            'Le compte de ce client a été supprimé : il ne peut plus être réactivé.',
+            'fr',
+        );
+        self::assertSame($before, $this->stored('user_member'));
+
+        [$code, $customer] = $this->patchStatus($this->path('user_member'), CustomerStatus::DISABLED);
+        self::assertSame([Response::HTTP_OK, true], [$code, $customer['accountDeleted'] ?? null]);
+    }
+
+    /**
+     * Lecture comme ecriture, panier comme adresses. Le message est celui de la regle, pas un « Access
+     * Denied ».
+     *
+     * Ce scenario prouve la regle de bout en bout, **pas** l'invalidation du cache : en test, le cache
+     * de queries est un tableau par processus et le noyau reboote entre deux requetes, donc rien n'y
+     * survit. La purge de `customer-of-user-{id}` est garantie par `DomainEventCacheTagsTest`.
+     */
+    #[DataProvider('provideOperationsOfTheCustomer')]
+    public function testADisabledCustomerLosesTheirShopAndGetsItBack(string $method, string $path, ?array $payload, int $expected): void
+    {
+        $path = str_replace('{id}', (string) $this->stored('user_member')['addresses'][0]['id'], $path);
+        $this->patchStatus($this->path('user_member'), CustomerStatus::DISABLED);
+        $before = $this->stored('user_member');
+
+        $this->fails($method, $path, $payload, 'user_member', Response::HTTP_FORBIDDEN, 'Customer is disabled.');
+        $this->fails($method, $path, $payload, 'user_member', Response::HTTP_FORBIDDEN, 'Ce client est désactivé.', 'fr');
+        self::assertSame($before, $this->stored('user_member'));
+
+        $this->patchStatus($this->path('user_member'), CustomerStatus::ACTIVE);
+        self::assertSame($expected, $this->send($method, $path, $payload, 'user_member')[0]);
+    }
+
+    /**
+     * @return Generator<string, array{string, string, array<string, mixed>|null, int}>
+     */
+    public static function provideOperationsOfTheCustomer(): Generator
+    {
+        yield 'See the cart' => [Request::METHOD_GET, self::CART, null, Response::HTTP_OK];
+        yield 'Empty the cart' => [Request::METHOD_DELETE, self::CART, null, Response::HTTP_NO_CONTENT];
+        yield 'List the addresses' => [Request::METHOD_GET, self::ADDRESSES, null, Response::HTTP_OK];
+        yield 'See an address' => [Request::METHOD_GET, self::ADDRESSES . '/{id}', null, Response::HTTP_OK];
+        yield 'Add an address' => [Request::METHOD_POST, self::ADDRESSES, self::address(), Response::HTTP_CREATED];
+        yield 'Change an address' => [Request::METHOD_PATCH, self::ADDRESSES . '/{id}', ['city' => 'Lyon'], Response::HTTP_OK];
+        yield 'Choose the default address' => [Request::METHOD_POST, self::ADDRESSES . '/{id}/default', null, Response::HTTP_OK];
+        yield 'Delete an address' => [Request::METHOD_DELETE, self::ADDRESSES . '/{id}', null, Response::HTTP_NO_CONTENT];
+    }
+
+    // ------------------------------------------------------------------ droits et forme des requetes
+
+    /**
+     * @param array<string, mixed>|null $payload
+     */
+    #[TestWith([Request::METHOD_GET, false, null])]
+    #[TestWith([Request::METHOD_POST, false, ['userAccountId' => self::NEW_ACCOUNT]])]
+    #[TestWith([Request::METHOD_GET, true, null])]
+    #[TestWith([Request::METHOD_PATCH, true, ['status' => CustomerStatus::DISABLED]])]
+    public function testOnlyAnAdministratorManagesTheCustomers(string $method, bool $isOwn, ?array $payload): void
+    {
+        $before = $this->stored('user_member');
+
+        self::assertSame(Response::HTTP_UNAUTHORIZED, $this->send($method, $isOwn ? $this->path('user_member') : self::CUSTOMERS, $payload, null)[0]);
+
+        // Meme sur son propre client.
+        foreach (['user_member', 'user_moder'] as $username) {
+            self::assertSame(Response::HTTP_FORBIDDEN, $this->send($method, $isOwn ? $this->path($username) : self::CUSTOMERS, $payload, $username)[0], $username);
         }
 
-        $this->testSuccess(
-            Request::METHOD_GET,
-            self::URL_API . 'shop/me/cart',
-            ['auth_bearer' => self::PLACEHOLDERS['TOKENS']['MEMBER']],
-            Response::HTTP_OK,
-        );
+        self::assertSame($before, $this->stored('user_member'));
+        self::assertSame(4, $this->customers()->countDocuments());
     }
 
-    public function testCustomerOfADeletedAccountCannotBeReactivated(): void
+    #[TestWith([Request::METHOD_POST, false, 'application/json', '{', Response::HTTP_BAD_REQUEST])]
+    #[TestWith([Request::METHOD_POST, false, 'application/xml', '<a/>', Response::HTTP_UNSUPPORTED_MEDIA_TYPE])]
+    #[TestWith([Request::METHOD_PATCH, true, 'application/merge-patch+json', '{', Response::HTTP_BAD_REQUEST])]
+    #[TestWith([Request::METHOD_PATCH, true, 'application/json', '{"status":2}', Response::HTTP_UNSUPPORTED_MEDIA_TYPE])]
+    #[TestWith([Request::METHOD_PUT, true, 'application/json', '{"status":2}', Response::HTTP_METHOD_NOT_ALLOWED])]
+    // Un client ne se supprime pas : il porte des commandes.
+    #[TestWith([Request::METHOD_DELETE, true, 'application/json', '', Response::HTTP_METHOD_NOT_ALLOWED])]
+    public function testARequestInTheWrongFormIsRefused(string $method, bool $isItem, string $type, string $body, int $code): void
     {
-        $customer = $this->getInstance(Customer::class, [
-            'userAccountId' => $this->userIdOf($this->userMember),
-        ]);
-        self::assertInstanceOf(Customer::class, $customer);
-        $customer->status = CustomerStatus::DISABLED;
-        $customer->accountDeleted = true;
-        $this->getManager()->flush();
+        $before = $this->stored('user_member');
 
-        $this->testException(Request::METHOD_PATCH, $this->iri, $this->patchStatus(CustomerStatus::ACTIVE), [
-            'class' => ClientExceptionInterface::class,
-            'code' => Response::HTTP_CONFLICT,
-            'message' => 'The user account of this customer was deleted: it cannot be reactivated.',
+        $response = $this->request($method, $isItem ? $this->path('user_member') : self::CUSTOMERS, [
+            'auth_bearer' => $this->getToken('user_admin'),
+            'headers' => ['Content-Type' => $type],
+            'body' => $body,
         ]);
+
+        self::assertSame($code, $response?->getStatusCode());
+        self::assertSame($before, $this->stored('user_member'));
     }
 
-    /** @return array<string, mixed> */
-    private function patchStatus(int $status): array
+    // ------------------------------------------------------------------ aides
+
+    private function path(string $username): string
+    {
+        return self::CUSTOMERS . '/' . $this->stored($username)['_id'];
+    }
+
+    /**
+     * @return array<string, mixed> un client de la liste
+     */
+    private function shown(string $username): array
     {
         return [
-            'auth_bearer' => self::PLACEHOLDERS['TOKENS']['ADMIN'],
-            'headers' => ['Content-Type' => 'application/merge-patch+json'],
-            'json' => ['status' => $status],
+            'id' => $this->stored($username)['_id'],
+            'userAccountId' => $this->userIdOf($username),
+            'status' => CustomerStatus::ACTIVE,
+            'accountDeleted' => false,
+            'createdAt' => self::SEEDED_AT,
         ];
     }
 
-    public static function provideCustomerNotFoundException(): Generator
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array{list<string|false>, string, string} les utilisateurs de la page, le nombre de clients, de pages
+     */
+    private function names(array $query): array
     {
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
+        $usernames = [];
+        foreach (['user_admin', 'user_moder', 'user_member', 'user_member_1'] as $username) {
+            $usernames[$this->userIdOf($username)] = $username;
+        }
 
-        yield 'Get not found' => [Request::METHOD_GET, self::URL_API_OPE . '/' . self::UNKNOWN_ID, ['auth_bearer' => $adminToken]];
-        yield 'Get invalid id' => [Request::METHOD_GET, self::URL_API_OPE . '/' . self::INVALID_ID, ['auth_bearer' => $adminToken]];
-        yield 'Patch not found' => [
-            Request::METHOD_PATCH,
-            self::URL_API_OPE . '/' . self::UNKNOWN_ID,
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::DISABLED],
-            ],
-        ];
-        yield 'Patch invalid id' => [
-            Request::METHOD_PATCH,
-            self::URL_API_OPE . '/' . self::INVALID_ID,
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => ['Content-Type' => 'application/merge-patch+json'],
-                'json' => ['status' => CustomerStatus::DISABLED],
-            ],
-        ];
+        [$customers, $total, $pages] = $this->listed(self::CUSTOMERS, $query, 'user_admin');
+
+        return [array_map(static fn (array $customer): string => $usernames[$customer['userAccountId']], $customers), $total, $pages];
     }
 
-    #[DataProvider('provideCustomerNotFoundException')]
-    public function testCustomerNotFoundException(string $method, string $uri, array $options): void
+    /** Quatre dates differentes, et un client desactive. */
+    private function prepareTheList(): void
     {
-        $this->testException($method, $uri, $options, [
-            'class' => ClientExceptionInterface::class,
-            'code' => Response::HTTP_NOT_FOUND,
-        ]);
+        foreach (['user_member' => 1, 'user_admin' => 2, 'user_member_1' => 3, 'user_moder' => 4] as $username => $day) {
+            $this->change($username, ['createdAt' => new UTCDateTime(new DateTimeImmutable(sprintf('2025-02-0%d', $day)))]);
+        }
+
+        $this->change('user_member_1', ['status' => CustomerStatus::DISABLED]);
+    }
+
+    /**
+     * @return array{int, array<mixed>}
+     */
+    private function patchStatus(string $path, int $status): array
+    {
+        return $this->send(Request::METHOD_PATCH, $path, ['status' => $status], 'user_admin');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function address(): array
+    {
+        return ['name' => 'Bureau', 'firstname' => 'Zoé', 'lastname' => 'Max', 'address' => '4 rue Neuve', 'zip' => '69001', 'city' => 'Lyon', 'country' => 'France', 'phone' => '0405060708'];
     }
 }

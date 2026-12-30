@@ -41,8 +41,15 @@ final readonly class UpdateCartLineCommandHandler implements CommandHandlerInter
 
                 $cart->changeLineQuantity($productId, $quantity, $this->clock->now());
 
+                // Aucun fait : la ligne avait deja cette quantite. L'enregistrer reecrirait les memes
+                // lignes, et changerait la version du panier pour rien.
+                $events = $cart->releaseEvents();
+                if ([] === $events) {
+                    return $cart;
+                }
+
                 $this->repository->save($cart);
-                $this->eventBus->publishAll($cart->releaseEvents());
+                $this->eventBus->publishAll($events);
 
                 return $cart;
             },

@@ -187,6 +187,22 @@ final class CartTest extends TestCase
         self::assertSame('shop.ordering.cart.line_removed', $events[1]->eventName());
     }
 
+    public function testTheSameQuantityAgainRecordsNothingAndDoesNotTouchTheCart(): void
+    {
+        $cart = $this->createCart();
+        $productId = ProductId::fromString(self::PRODUCT_ID);
+        $cart->addLine(CartLineId::fromString(self::LINE_ID), $productId, CartLineQuantity::fromInt(4), new DateTimeImmutable('2025-01-01 10:00:00'));
+        $cart->clearDomainEvents();
+
+        $untouched = $cart->getUpdatedAt();
+
+        $cart->changeLineQuantity($productId, CartLineQuantity::fromInt(4), new DateTimeImmutable('2030-01-01 10:00:00'));
+
+        self::assertSame([], $cart->releaseEvents());
+        self::assertSame($untouched, $cart->getUpdatedAt());
+        self::assertSame(4, $cart->getLines()[0]->getQuantity()->toInt());
+    }
+
     public function testClearRecordsTheEventWhenTheCartHadLines(): void
     {
         $cart = $this->createCart();

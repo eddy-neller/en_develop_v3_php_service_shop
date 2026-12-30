@@ -112,6 +112,25 @@ final class UpdateCartLineTest extends TestCase
         $this->handler->handle($command);
     }
 
+    public function testTheSameQuantityAgainSavesNothing(): void
+    {
+        $customerId = CustomerId::fromString(self::CUSTOMER_ID);
+        $productId = ProductId::fromString(self::PRODUCT_ID);
+        $cart = $this->cartWithLine($customerId, $productId);
+        $quantity = $cart->getLines()[0]->getQuantity()->toInt();
+
+        $this->repository->expects($this->once())->method('findByOwner')->with($customerId)->willReturn($cart);
+        $this->repository->expects($this->never())->method('save');
+        $this->clock->expects($this->once())->method('now')->willReturn(new DateTimeImmutable('2030-01-01 10:00:00'));
+        $this->productRepository->expects($this->once())->method('findByIds')->willReturn([]);
+        $this->expectTransaction();
+
+        $item = $this->handler->handle(new UpdateCartLineCommand($customerId->toString(), $productId->toString(), $quantity));
+
+        self::assertSame($cart->getId()->toString(), $item->id);
+        self::assertSame([], $this->publishedEvents);
+    }
+
     public function testHandleUpdatesLineQuantity(): void
     {
         $now = new DateTimeImmutable('2025-01-01 10:00:00');

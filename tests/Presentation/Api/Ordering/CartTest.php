@@ -234,6 +234,18 @@ final class CartTest extends BaseTest
     }
 
     /**
+     * Un formulaire renvoye tel quel : le panier est rendu, sans nouvelle date ni ecriture.
+     */
+    public function testTheSameQuantityAgainChangesNothing(): void
+    {
+        $cart = $this->add($this->case, 3);
+        $stored = $this->storedCart();
+
+        self::assertSame([Response::HTTP_OK, $cart], $this->changeQuantity($this->case, 3));
+        self::assertSame($stored, $this->storedCart());
+    }
+
+    /**
      * @param array<string, mixed> $payload
      */
     #[DataProvider('provideRefusedQuantities')]

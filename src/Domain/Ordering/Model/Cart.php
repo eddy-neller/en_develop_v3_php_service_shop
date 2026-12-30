@@ -92,10 +92,20 @@ final class Cart
         $this->recordEvent(new CartLineAddedEvent($this->id, $this->ownerId, $productId, $now));
     }
 
-    /** Ne retire jamais la ligne : une quantite vaut au moins 1, et le retrait est `removeLine()`. */
+    /**
+     * Ne retire jamais la ligne : une quantite vaut au moins 1, et le retrait est `removeLine()`.
+     *
+     * Sort tot quand la ligne a deja cette quantite, comme `clear()` : rien n'a change.
+     */
     public function changeLineQuantity(ProductId $productId, CartLineQuantity $quantity, DateTimeImmutable $now): void
     {
-        $this->getLineByProduct($productId)->changeQuantity($quantity);
+        $line = $this->getLineByProduct($productId);
+
+        if ($line->getQuantity()->equals($quantity)) {
+            return;
+        }
+
+        $line->changeQuantity($quantity);
         $this->touch($now);
 
         $this->recordEvent(new CartLineQuantityChangedEvent($this->id, $this->ownerId, $productId, $now));

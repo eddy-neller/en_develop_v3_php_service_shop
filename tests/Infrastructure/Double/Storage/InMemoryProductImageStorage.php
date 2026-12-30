@@ -45,4 +45,9 @@ final class InMemoryProductImageStorage implements ProductImageStorageInterface
     {
         return isset(self::$stored[$fileName]);
     }
+
+    public static function count(): int
+    {
+        return count(self::$stored);
+    }
 }

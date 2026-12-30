@@ -4,770 +4,496 @@ declare(strict_types=1);
 
 namespace App\Tests\Presentation\Api\Catalog;
 
-use App\Infrastructure\Persistence\Mongo\Catalog\CategoryDocument as Category;
-use App\Infrastructure\Persistence\Mongo\Catalog\ProductDocument as Product;
 use App\Tests\Infrastructure\Double\Storage\InMemoryProductImageStorage;
 use App\Tests\Presentation\Api\BaseTest;
-use Faker\Factory;
 use Generator;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 
+/**
+ * Les produits du catalogue : lus par tous, tenus par un administrateur. Leur categorie compte ses
+ * produits.
+ */
 final class ProductTest extends BaseTest
 {
     use CatalogTestDataTrait;
 
-    protected const string URL_API_OPE = self::URL_API . 'shop/products';
+    private const string PRODUCTS = self::URL_API . 'shop/products';
 
-    private const string URL_API_CATEGORY_OPE = self::URL_API . 'shop/categories';
+    private const string CATEGORIES = self::URL_API . 'shop/categories';
 
-    public const array CRITERIA_IRI = ['title' => ProductTestDataSeeder::ANCHOR_PRODUCT_TITLE];
+    private const string UNKNOWN_ID = '5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f';
 
-    protected const array CATEGORY_CRITERIA_IRI = ['title' => CategoryTestDataSeeder::ANCHOR_CATEGORY_TITLE];
+    private const string UNKNOWN = self::PRODUCTS . '/' . self::UNKNOWN_ID;
 
-    private const string UNKNOWN_ID = '550e8400-e29b-41d4-a716-446655440099';
+    private const string MISFORMATTED = 'The input data is misformatted.';
 
-    private const string INVALID_ID = 'invalid-uuid';
+    /** @var array<string, string> titre => identifiant */
+    private array $ids = [];
 
-    protected ?string $iri;
-
-    protected ?string $categoryIri;
-
+    /** Trois produits dans « Cuir », un dans « Laine » ; « Vide » n'en a pas. */
     protected function seedTestData(): void
     {
         InMemoryProductImageStorage::reset();
-        $this->seedCatalogTestData();
+
+        $this->ids['Cuir'] = $this->giveCategory('Cuir');
+        $this->ids['Laine'] = $this->giveCategory('Laine', parentId: $this->ids['Cuir']);
+        $this->ids['Vide'] = $this->giveCategory('Vide');
+        $this->ids['Étui'] = $this->giveProduct('Étui', $this->ids['Cuir'], 3, 10.5, 'Pour lunettes', 'Fermeture (100%) aimantée');
+        $this->ids['tapis'] = $this->giveProduct('tapis', $this->ids['Laine'], 1, 99.99, 'Grand format');
+        $this->ids['Anneau'] = $this->giveProduct('Anneau', $this->ids['Cuir'], 4, 5, 'Petit étui offert');
+        $this->ids['Zone'] = $this->giveProduct('Zone', $this->ids['Cuir'], 2, 10.5);
     }
 
-    protected function setUp(): void
+    // ------------------------------------------------------------------ liste
+
+    public function testTheListShowsTheProductsWithoutTheirTexts(): void
     {
-        parent::setUp();
+        $product = [
+            'id' => $this->ids['Étui'],
+            'title' => 'Étui',
+            'price' => 10.5,
+            'slug' => 'etui',
+            'createdAt' => self::dayOf(3),
+        ];
+        $query = ['title' => 'étui'];
 
-        $product = $this->getInstance(Product::class, self::CRITERIA_IRI);
-        self::assertInstanceOf(Product::class, $product);
-
-        $category = $this->getInstance(Category::class, self::CATEGORY_CRITERIA_IRI);
-        self::assertInstanceOf(Category::class, $category);
-
-        $this->iri = self::URL_API_OPE . '/' . $product->id;
-        $this->categoryIri = self::URL_API_CATEGORY_OPE . '/' . $category->id;
+        self::assertSame([[$product], '1', '1'], $this->listed(self::PRODUCTS, $query, null));
+        self::assertSame([[$product], '1', '1'], $this->listed(self::PRODUCTS, $query, 'user_member'));
+        // La categorie n'est montree qu'a l'administrateur.
+        $category = ['category' => ['id' => $this->ids['Cuir'], 'title' => 'Cuir']];
+        self::assertSame([[array_slice($product, 0, 4) + $category + $product], '1', '1'], $this->listed(self::PRODUCTS, $query, 'user_admin'));
     }
 
-    public static function provideColCatalogProduct(): Generator
+    /**
+     * @param array<string, mixed> $query
+     * @param list<string>         $expected
+     */
+    #[DataProvider('provideLists')]
+    public function testTheProductsAreListed(array $query, array $expected, string $total = '4', string $pages = '1'): void
     {
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
-
-        $assertions = [
-            BaseTest::ASSERTION_TYPE['SERIALIZATION'] => [
-                'hasKey' => [
-                    'id',
-                    'title',
-                    'price',
-                    'slug',
-                    'imageUrl',
-                    ['category' => ['id', 'title']],
-                    'createdAt',
-                ],
-                'hasNotKey' => [
-                    'subtitle',
-                    'description',
-                    'imageFile',
-                    'updatedAt',
-                ],
-            ],
-        ];
-
-        yield 'Normal' => [
-            [
-                'auth_bearer' => $adminToken,
-            ],
-            $assertions,
-        ];
-
-        yield 'Pagin' => [
-            [
-                'auth_bearer' => $adminToken,
-                'query' => self::generateQuery(
-                    [
-                        'page' => self::PAGIN_PAGE_ONE,
-                        'ipp' => self::PAGIN_IPP,
-                    ]
-                ),
-            ],
-            $assertions,
-        ];
-
-        yield 'Filter' => [
-            [
-                'auth_bearer' => $adminToken,
-                'query' => self::generateQuery(
-                    [
-                        'filters' => [
-                            [
-                                'filter' => 'search',
-                                'field' => 'title',
-                                'value' => 'Product',
-                            ],
-                            [
-                                'filter' => 'order',
-                                'field' => 'price',
-                                'sort' => 'ASC',
-                            ],
-                        ],
-                    ]
-                ),
-            ],
-            $assertions,
-        ];
+        self::assertSame([$expected, $total, $pages], $this->titles($query));
     }
 
-    #[DataProvider('provideColCatalogProduct')]
-    public function testColCatalogProduct(
-        array $options,
-        array $asserts,
-    ): void {
-        $this->testSuccess(
-            Request::METHOD_GET,
-            self::URL_API_OPE,
-            $options,
-            Response::HTTP_OK,
-            $asserts,
+    /**
+     * @return Generator<string, array{0: array<string, mixed>, 1: list<string>, 2?: string, 3?: string}>
+     */
+    public static function provideLists(): Generator
+    {
+        $newest = ['Anneau', 'Étui', 'Zone', 'tapis'];
+
+        yield 'Newest first' => [[], $newest];
+        yield 'First page' => [['itemsPerPage' => 3], ['Anneau', 'Étui', 'Zone'], '4', '2'];
+        yield 'Second page' => [['itemsPerPage' => 3, 'page' => 2], ['tapis'], '4', '2'];
+        yield 'Beyond the last page' => [['page' => 9], []];
+        // Un entier de plus et `(page - 1) * taille` ne tiendrait plus dans un entier.
+        yield 'Largest page a request can name' => [['page' => (string) PHP_INT_MAX], []];
+
+        foreach (['0', '-1', 'abc', '1.5', ''] as $value) {
+            yield sprintf('Page and size "%s"', $value) => [['page' => $value, 'itemsPerPage' => $value], $newest];
+        }
+
+        // Dans le titre, le sous-titre ou la description, sans casse ni accents.
+        yield 'Search' => [['q' => ' ETUI '], ['Anneau', 'Étui'], '2'];
+        yield 'Search in the description' => [['q' => 'aimantee'], ['Étui'], '1'];
+        yield 'Search signs' => [['q' => '(100%)'], ['Étui'], '1'];
+        yield 'Search that is not a pattern' => [['q' => '.*'], [], '0', '0'];
+        yield 'Search and field' => [['q' => 'etui', 'subtitle' => 'lunettes'], ['Étui'], '1'];
+
+        // Un seul champ, sans la casse.
+        yield 'Title' => [['title' => ' ÉTUI '], ['Étui'], '1'];
+        yield 'Subtitle' => [['subtitle' => 'FORMAT'], ['tapis'], '1'];
+        yield 'Description' => [['description' => 'une desc'], ['Anneau', 'Zone', 'tapis'], '3'];
+        yield 'Title that is not a pattern' => [['title' => '.*'], [], '0', '0'];
+        yield 'Title and subtitle' => [['title' => 'a', 'subtitle' => 'grand'], ['tapis'], '1'];
+
+        yield 'By title' => [['order' => ['title' => 'asc']], ['Anneau', 'Étui', 'tapis', 'Zone']];
+        yield 'By title, backwards' => [['order' => ['title' => 'desc']], ['Zone', 'tapis', 'Étui', 'Anneau']];
+        yield 'By price, then by title' => [['order' => ['price' => 'asc', 'title' => 'desc']], ['Anneau', 'Zone', 'Étui', 'tapis']];
+        yield 'Most expensive first, then by title' => [['order' => ['price' => 'desc', 'title' => 'asc']], ['tapis', 'Étui', 'Zone', 'Anneau']];
+        yield 'Oldest first' => [['order' => ['createdAt' => 'asc']], array_reverse($newest)];
+
+        // Ce qui ne se lit pas est ignore : la liste revient entiere.
+        yield 'Unreadable filters' => [['category' => 'abc', 'q' => "\xFF", 'title' => "\xFF"], $newest];
+        yield 'Filters given as lists' => [['category' => ['$ne' => 'x'], 'q' => ['a'], 'title' => ['a'], 'subtitle' => ['a'], 'description' => ['a']], $newest];
+        yield 'Unknown filter' => [['price' => '5'], $newest];
+        yield 'Unknown sort' => [['order' => ['subtitle' => 'asc']], $newest];
+        yield 'Unknown direction' => [['order' => ['title' => 'up']], $newest];
+        yield 'Sort without direction' => [['order' => 'title'], $newest];
+    }
+
+    /**
+     * Ceux de la categorie elle-meme, pas ceux de ses sous-categories.
+     */
+    public function testTheProductsOfACategoryAreListed(): void
+    {
+        $expected = [['Anneau', 'Étui', 'Zone'], '3', '1'];
+
+        self::assertSame($expected, $this->titles(['category' => $this->ids['Cuir']]));
+        self::assertSame($expected, $this->titles(['category' => strtoupper($this->ids['Cuir'])]));
+        self::assertSame($expected, $this->titles(['category' => self::CATEGORIES . '/' . $this->ids['Cuir']]));
+        self::assertSame([['Étui'], '1', '1'], $this->titles(['category' => $this->ids['Cuir'], 'title' => 'étui']));
+        self::assertSame([[], '0', '0'], $this->titles(['category' => $this->ids['Vide']]));
+        self::assertSame([[], '0', '0'], $this->titles(['category' => self::UNKNOWN_ID]));
+    }
+
+    // ------------------------------------------------------------------ fiche
+
+    public function testAProductIsShown(): void
+    {
+        $product = [
+            'id' => $this->ids['Étui'],
+            'title' => 'Étui',
+            'subtitle' => 'Pour lunettes',
+            'description' => 'Fermeture (100%) aimantée',
+            'price' => 10.5,
+            'slug' => 'etui',
+            'createdAt' => self::dayOf(3),
+            'updatedAt' => self::dayOf(3),
+        ];
+
+        self::assertSame([Response::HTTP_OK, $product], $this->send(Request::METHOD_GET, $this->path('Étui'), null, null));
+        self::assertSame([Response::HTTP_OK, $product], $this->send(Request::METHOD_GET, self::PRODUCTS . '/' . strtoupper($this->ids['Étui']), null, 'user_member'));
+        // La categorie n'est montree qu'a l'administrateur.
+        self::assertSame(
+            ['id' => $this->ids['Cuir'], 'title' => 'Cuir', 'nbProduct' => 3, 'level' => 1],
+            $this->shown('Étui')['category'],
         );
     }
 
-    public function testColCatalogProductFiltersByCategory(): void
+    #[DataProvider('provideOperationsOnAProduct')]
+    public function testAnUnknownProductIsNotFound(string $method, string $suffix, ?array $payload): void
     {
-        $response = $this->request(
-            Request::METHOD_GET,
-            self::URL_API_OPE,
-            [
-                'headers' => [
-                    'Authorization' => 'Bearer ' . $this->getToken($this->userAdmin),
-                ],
-                'query' => [
-                    'category' => $this->categoryIri,
-                ],
-            ],
-        );
+        $this->fails($method, self::UNKNOWN . $suffix, $payload, 'user_admin', Response::HTTP_NOT_FOUND, 'Product not found.');
+        $this->fails($method, self::UNKNOWN . $suffix, $payload, 'user_admin', Response::HTTP_NOT_FOUND, 'Produit introuvable.', 'fr');
 
-        self::assertNotNull($response);
-        self::assertResponseIsSuccessful();
-        self::assertResponseStatusCodeSame(Response::HTTP_OK);
-
-        $items = $response->toArray();
-        self::assertNotEmpty($items);
-
-        foreach ($items as $item) {
-            self::assertSame($this->categoryIri, self::URL_API_CATEGORY_OPE . '/' . $item['category']['id']);
-        }
+        self::assertSame(Response::HTTP_NOT_FOUND, $this->send($method, self::PRODUCTS . '/abc' . $suffix, $payload, 'user_admin')[0]);
     }
 
-    public function testColCatalogProductSortsTheTitleWithoutItsCaseNorItsAccents(): void
+    /**
+     * @return Generator<string, array{string, string, array<string, mixed>|null}>
+     */
+    public static function provideOperationsOnAProduct(): Generator
     {
-        $sorted = ['anneau', 'Étui', 'Tapis', 'zeste'];
-        foreach (['zeste', 'Tapis', 'Étui', 'anneau'] as $title) {
-            $created = $this->request(Request::METHOD_POST, self::URL_API_OPE, [
-                'auth_bearer' => $this->getToken($this->userAdmin),
-                'json' => ['title' => $title, 'category' => $this->categoryIri] + self::getFakeDataCatalogProduct(),
-            ]);
-            self::assertNotNull($created);
-            self::assertSame(Response::HTTP_CREATED, $created->getStatusCode(), $created->getContent(false));
-        }
-
-        foreach (['asc' => $sorted, 'desc' => array_reverse($sorted)] as $direction => $expected) {
-            $titles = array_column($this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['order' => ['title' => $direction]]])?->toArray() ?? [], 'title');
-
-            self::assertSame($expected, array_values(array_intersect($titles, $sorted)));
-        }
+        yield 'See' => [Request::METHOD_GET, '', null];
+        yield 'Change' => [Request::METHOD_PATCH, '', ['price' => 3]];
+        yield 'Delete' => [Request::METHOD_DELETE, '', null];
     }
 
-    /** Un parametre inconnu serait ignore sans erreur : la recherche doit donc ecarter des lignes. */
-    public function testColCatalogProductSearchesByTitle(): void
-    {
-        foreach (['Product title 1', 'Product title 2'] as $title) {
-            $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['q' => strtoupper($title)]]);
+    // ------------------------------------------------------------------ creation
 
-            self::assertNotNull($response);
-            self::assertResponseIsSuccessful();
-            self::assertSame([$title], array_column($response->toArray(), 'title'));
-        }
+    public function testAProductIsCreated(): void
+    {
+        [$code, $product] = $this->create(['title' => ' Sac à dos ', 'subtitle' => ' Tout cuir ', 'description' => ' Deux poches ', 'price' => 149.9]);
+
+        self::assertSame(Response::HTTP_CREATED, $code);
+        self::assertGreaterThan(self::dayOf(28), $product['createdAt']);
+        self::assertSame([
+            'id' => $product['id'],
+            'title' => 'Sac à dos',
+            'subtitle' => 'Tout cuir',
+            'description' => 'Deux poches',
+            'price' => 149.9,
+            'slug' => 'sac-a-dos',
+            'category' => ['id' => $this->ids['Vide'], 'title' => 'Vide', 'nbProduct' => 1, 'level' => 1],
+            'createdAt' => $product['createdAt'],
+            'updatedAt' => $product['createdAt'],
+        ], $product);
+        self::assertSame([Response::HTTP_OK, $product], $this->send(Request::METHOD_GET, self::PRODUCTS . '/' . $product['id'], null, 'user_admin'));
+        self::assertSame(['Cuir' => 3, 'Laine' => 1, 'Vide' => 1], $this->counts());
     }
 
-    /** MongoDB refuse un texte qui n'est pas de l'UTF-8 : le filtre est ignore, la liste revient entiere. */
-    public function testColCatalogProductIgnoresAnUnreadableFilter(): void
+    /**
+     * @param array<string, mixed> $payload
+     * @param array<string, mixed> $expected
+     */
+    #[DataProvider('provideAcceptedProducts')]
+    public function testAProductIsCreatedWith(array $payload, array $expected): void
     {
-        $all = $this->request(Request::METHOD_GET, self::URL_API_OPE)?->toArray();
-        self::assertNotEmpty($all);
+        [$code, $product] = $this->create($payload);
 
-        foreach (['q', 'title', 'subtitle', 'description'] as $filter) {
-            $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => [$filter => "\xFF"]]);
-
-            self::assertNotNull($response);
-            self::assertSame(Response::HTTP_OK, $response->getStatusCode(), $filter);
-            self::assertSame($all, $response->toArray(), $filter);
-        }
+        self::assertSame(Response::HTTP_CREATED, $code, $product['detail'] ?? '');
+        $read = $this->send(Request::METHOD_GET, self::PRODUCTS . '/' . $product['id'], null, null)[1];
+        // `1.0` s'ecrit `1.0` en JSON : le prix reste un nombre a virgule.
+        self::assertSame($expected, array_intersect_key($read, $expected));
     }
 
-    public function testColCatalogProductIsEmptyOnTheLargestPageARequestCanName(): void
+    /**
+     * @return Generator<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideAcceptedProducts(): Generator
     {
-        $response = $this->request(Request::METHOD_GET, self::URL_API_OPE, ['query' => ['page' => PHP_INT_MAX]]);
-
-        self::assertNotNull($response);
-        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        self::assertSame([], $response->toArray());
-    }
-
-    public static function provideCreateCatalogProductSuccess(): Generator
-    {
-        $fakeData = self::getFakeDataCatalogProduct();
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
-        $categoryIri = 'CATEGORY_IRI_PLACEHOLDER';
-
-        $assertSerialization = [
-            'hasKey' => [
-                'id',
-                'title',
-                'subtitle',
-                'description',
-                'price',
-                'slug',
-                ['category' => ['id', 'title']],
-                'createdAt',
-                'updatedAt',
-            ],
-            'hasNotKey' => [
-                'imageFile',
-            ],
+        yield 'Shortest texts' => [['title' => 'ab', 'subtitle' => 'ab', 'description' => 'ab'], ['title' => 'ab', 'subtitle' => 'ab', 'description' => 'ab']];
+        // Deux octets par caractere : la borne compte des caracteres.
+        yield 'Longest texts, with accents' => [
+            ['title' => str_repeat('é', 100), 'subtitle' => str_repeat('é', 150), 'description' => str_repeat('é', 1000)],
+            ['title' => str_repeat('é', 100), 'subtitle' => str_repeat('é', 150), 'description' => str_repeat('é', 1000)],
         ];
 
-        yield 'Full' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => $fakeData['title'],
-                    'subtitle' => $fakeData['subtitle'],
-                    'description' => $fakeData['description'],
-                    'price' => $fakeData['price'],
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => $assertSerialization,
-                BaseTest::ASSERTION_TYPE['EQUAL'] => [
-                    'title' => $fakeData['title'],
-                    'subtitle' => $fakeData['subtitle'],
-                    'description' => $fakeData['description'],
-                    'price' => $fakeData['price'],
-                ],
-            ],
-        ];
-    }
-
-    #[DataProvider('provideCreateCatalogProductSuccess')]
-    public function testCreateCatalogProductSuccess(
-        array $options,
-        array $asserts,
-    ): void {
-        // Remplacer le placeholder de catégorie par l'IRI réel
-        if (isset($options['json']['category']) && 'CATEGORY_IRI_PLACEHOLDER' === $options['json']['category']) {
-            $options['json']['category'] = $this->categoryIri;
+        // Un prix est range en centimes, au plus proche.
+        foreach (['Free' => [0, 0.0], 'Whole price' => [12, 12.0], 'Cents' => [0.29, 0.29], 'Rounded up' => [19.999, 20.0], 'Rounded down' => [19.994, 19.99]] as $case => [$price, $expected]) {
+            yield $case => [['price' => $price], ['price' => $expected]];
         }
 
-        $this->testSuccess(
+        // Tenu par le serveur ; l'image s'envoie a part.
+        yield 'What the administrator does not choose' => [['slug' => 'autre', 'imageUrl' => '/a.jpg'], ['slug' => 'neuf']];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    #[DataProvider('provideRefusedValues')]
+    #[DataProvider('provideRefusedCreations')]
+    public function testARefusedCreationStoresNothing(array $payload, int $code, string $detail, string $language = 'en'): void
+    {
+        $before = $this->storedCatalog();
+
+        $this->fails(Request::METHOD_POST, self::PRODUCTS, $payload + $this->payload(), 'user_admin', $code, $detail, $language);
+
+        self::assertSame($before, $this->storedCatalog());
+    }
+
+    /**
+     * Refusees a la creation comme a la modification.
+     *
+     * @return Generator<string, array{0: array<string, mixed>, 1: int, 2: string, 3?: string}>
+     */
+    public static function provideRefusedValues(): Generator
+    {
+        $invalid = Response::HTTP_UNPROCESSABLE_ENTITY;
+
+        foreach (['title' => 100, 'subtitle' => 150, 'description' => 1000] as $field => $max) {
+            yield sprintf('%s too short', ucfirst($field)) => [[$field => 'a'], $invalid, sprintf('%1$s: The %1$s must be at least 2 characters long.', $field)];
+            yield sprintf('%s too long', ucfirst($field)) => [[$field => str_repeat('é', $max + 1)], $invalid, sprintf('%1$s: The %1$s must be at most %2$d characters long.', $field, $max)];
+            yield sprintf('%s is a number', ucfirst($field)) => [[$field => 12], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+            yield sprintf('%s is a list', ucfirst($field)) => [[$field => ['Neuf']], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+        }
+
+        yield 'Every mistake at once, in French' => [
+            ['title' => 'a', 'subtitle' => 'a', 'description' => 'a', 'price' => -1],
+            $invalid,
+            "title: Le titre doit contenir au moins 2 caractères.\nsubtitle: Le sous-titre doit contenir au moins 2 caractères.\ndescription: La description doit contenir au moins 2 caractères.\nprice: Cette valeur doit être supérieure ou égale à zéro.",
+            'fr',
+        ];
+        yield 'Title of signs' => [['title' => '???'], $invalid, 'The title must contain at least one letter or digit.'];
+        yield 'Title of pictures, in French' => [['title' => '🎸🎸'], $invalid, 'Le titre doit contenir au moins une lettre ou un chiffre.', 'fr'];
+        yield 'Title already used' => [['title' => ' Zone '], Response::HTTP_CONFLICT, 'Product title is already used.'];
+        yield 'Title that gives the same address' => [['title' => 'ZÔNE !'], Response::HTTP_CONFLICT, 'Un produit porte déjà ce titre.', 'fr'];
+
+        foreach ([-0.01, -10] as $price) {
+            yield sprintf('Price %s', $price) => [['price' => $price], $invalid, 'price: This value should be either positive or zero.'];
+        }
+
+        foreach (['a text' => '12.5', 'a boolean' => true, 'a list' => [12.5]] as $case => $price) {
+            yield 'Price is ' . $case => [['price' => $price], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+        }
+
+        yield 'Unknown category' => [['category' => self::CATEGORIES . '/' . self::UNKNOWN_ID], Response::HTTP_NOT_FOUND, 'Category not found.'];
+        yield 'Category without its path' => [['category' => self::UNKNOWN_ID], Response::HTTP_BAD_REQUEST, sprintf('Invalid IRI "%s".', self::UNKNOWN_ID)];
+        yield 'Category is an object' => [['category' => ['title' => 'Cuir']], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+    }
+
+    /**
+     * @return Generator<string, array{array<string, mixed>, int, string}>
+     */
+    public static function provideRefusedCreations(): Generator
+    {
+        foreach (['title', 'subtitle', 'description', 'price', 'category'] as $field) {
+            yield ucfirst($field) . ' null' => [[$field => null], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+        }
+
+        yield 'An identifier is not chosen' => [['id' => self::UNKNOWN_ID], Response::HTTP_BAD_REQUEST, 'Update is not allowed for this operation.'];
+    }
+
+    public function testAnEmptyCreationNamesEveryMissingField(): void
+    {
+        $this->fails(
             Request::METHOD_POST,
-            self::URL_API_OPE,
-            $options,
-            Response::HTTP_CREATED,
-            $asserts,
+            self::PRODUCTS,
+            [],
+            'user_admin',
+            Response::HTTP_UNPROCESSABLE_ENTITY,
+            implode("\n", array_map(static fn (string $field): string => $field . ': This value should not be blank.', ['title', 'subtitle', 'description', 'price', 'category'])),
         );
     }
 
-    public static function provideCreateProductException(): Generator
+    // ------------------------------------------------------------------ modification
+
+    /**
+     * Tout le reste est compare avant et apres : un champ oublie par la requete ne doit pas bouger, et un
+     * champ envoye doit etre enregistre, pas seulement repondu.
+     *
+     * @param array<string, mixed> $patch
+     * @param array<string, mixed> $expected ce qui change, hors la date de modification
+     */
+    #[DataProvider('provideUpdates')]
+    public function testAnUpdateChangesOnlyWhatItSends(array $patch, array $expected): void
     {
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
-        $memberToken = self::PLACEHOLDERS['TOKENS']['MEMBER'];
-        $categoryIri = 'CATEGORY_IRI_PLACEHOLDER';
+        $before = $this->shown('Étui');
 
-        yield 'Empty' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
-                'message' => 'title: This value should not be blank.',
-            ],
-        ];
+        [$code, $after] = $this->send(Request::METHOD_PATCH, $this->path('Étui'), $patch, 'user_admin');
 
-        yield 'Title without a letter or a digit' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => '!!!!!',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 10.50,
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
-                'message' => 'The title must contain at least one letter or digit.',
-            ],
-        ];
-
-        yield 'Negative price' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => 'Test Product',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => -10.50,
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_UNPROCESSABLE_ENTITY,
-                'message' => 'price: This value should be either positive or zero.',
-            ],
-        ];
-
-        yield 'Same title' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => 'Product title 1',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 29.99,
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_CONFLICT,
-                'message' => 'Product title is already used.',
-            ],
-        ];
-
-        yield 'Same title but for the case and the punctuation' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => 'PRODUCT TITLE 1 !',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 29.99,
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_CONFLICT,
-                'message' => 'Product title is already used.',
-            ],
-        ];
-
-        yield 'Category as an object' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => 'Test Product',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 29.99,
-                    'category' => ['id' => '550e8400-e29b-41d4-a716-446655440001'],
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_BAD_REQUEST,
-                'message' => 'The input data is misformatted.',
-            ],
-        ];
-
-        yield 'Price not a number' => [
-            [
-                'auth_bearer' => $adminToken,
-                'json' => [
-                    'title' => 'Test Product',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 'abc',
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_BAD_REQUEST,
-                'message' => 'The input data is misformatted.',
-            ],
-        ];
-
-        yield 'No role' => [
-            [
-                'json' => [
-                    'title' => 'Test Product',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 29.99,
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_UNAUTHORIZED,
-                'message' => 'HTTP 401 returned',
-            ],
-        ];
-
-        yield 'Not admin' => [
-            [
-                'auth_bearer' => $memberToken,
-                'json' => [
-                    'title' => 'Test Product',
-                    'subtitle' => 'Test subtitle',
-                    'description' => 'Test description',
-                    'price' => 29.99,
-                    'category' => $categoryIri,
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_FORBIDDEN,
-                'message' => 'Access Denied',
-            ],
-        ];
+        self::assertSame(Response::HTTP_OK, $code, $after['detail'] ?? '');
+        self::assertGreaterThan($before['updatedAt'], $after['updatedAt']);
+        self::assertSame(array_replace($before, $expected, ['updatedAt' => $after['updatedAt']]), $after);
+        self::assertSame($after, $this->shown('Étui'));
+        self::assertSame(['Cuir' => 3, 'Laine' => 1, 'Vide' => 0], $this->counts());
     }
 
-    #[DataProvider('provideCreateProductException')]
-    public function testCreateProductException(
-        array $options,
-        array $exception,
-    ): void {
-        // Remplacer le placeholder de catégorie par l'IRI réel
-        if (isset($options['json']['category']) && 'CATEGORY_IRI_PLACEHOLDER' === $options['json']['category']) {
-            $options['json']['category'] = $this->categoryIri;
+    /**
+     * @return Generator<string, array{array<string, mixed>, array<string, mixed>}>
+     */
+    public static function provideUpdates(): Generator
+    {
+        yield 'Title, and its address' => [['title' => ' Sac à dos '], ['title' => 'Sac à dos', 'slug' => 'sac-a-dos']];
+        yield 'Same title in capitals' => [['title' => 'ÉTUI'], ['title' => 'ÉTUI']];
+        yield 'Subtitle' => [['subtitle' => ' Neuf '], ['subtitle' => 'Neuf']];
+        yield 'Description' => [['description' => ' Neuve '], ['description' => 'Neuve']];
+        yield 'Price' => [['price' => 12.345], ['price' => 12.35]];
+        yield 'Free' => [['price' => 0], ['price' => 0.0]];
+        yield 'Several fields' => [['subtitle' => 'Neuf', 'price' => 3], ['subtitle' => 'Neuf', 'price' => 3.0]];
+        // Le formulaire de l'admin renvoie tout le produit, meme ce qui n'a pas change.
+        yield 'The same values' => [['title' => 'Étui', 'subtitle' => 'Pour lunettes', 'description' => 'Fermeture (100%) aimantée', 'price' => 10.5], []];
+        yield 'What the administrator does not choose' => [['price' => 3, 'slug' => 'autre', 'imageUrl' => '/a.jpg', 'createdAt' => '2001-01-01T00:00:00+00:00'], ['price' => 3.0]];
+    }
+
+    #[TestWith([[]])]
+    #[TestWith([['title' => null, 'subtitle' => null, 'description' => null, 'price' => null, 'category' => null]])]
+    public function testAnUpdateThatAsksNothingChangesNothing(array $patch): void
+    {
+        $before = $this->storedCatalog();
+
+        self::assertSame([Response::HTTP_OK, $this->shown('Étui')], $this->send(Request::METHOD_PATCH, $this->path('Étui'), $patch, 'user_admin'));
+        self::assertSame($before, $this->storedCatalog());
+    }
+
+    public function testAProductChangesCategory(): void
+    {
+        [$code, $product] = $this->send(Request::METHOD_PATCH, $this->path('Étui'), ['category' => self::CATEGORIES . '/' . $this->ids['Vide']], 'user_admin');
+
+        self::assertSame([Response::HTTP_OK, ['id' => $this->ids['Vide'], 'title' => 'Vide', 'nbProduct' => 1, 'level' => 1]], [$code, $product['category'] ?? null]);
+        self::assertSame($product, $this->shown('Étui'));
+        self::assertSame(['Cuir' => 2, 'Laine' => 1, 'Vide' => 1], $this->counts());
+        self::assertSame([['Étui'], '1', '1'], $this->titles(['category' => $this->ids['Vide']]));
+
+        // La meme categorie n'est pas un changement.
+        $this->send(Request::METHOD_PATCH, $this->path('Étui'), ['category' => self::CATEGORIES . '/' . $this->ids['Vide']], 'user_admin');
+        self::assertSame(['Cuir' => 2, 'Laine' => 1, 'Vide' => 1], $this->counts());
+        self::assertSame($product, $this->shown('Étui'));
+    }
+
+    /**
+     * @param array<string, mixed> $patch
+     */
+    #[DataProvider('provideRefusedValues')]
+    #[DataProvider('provideRefusedUpdates')]
+    public function testARefusedUpdateLeavesTheProduct(array $patch, int $code, string $detail, string $language = 'en'): void
+    {
+        $before = $this->storedCatalog();
+
+        $this->fails(Request::METHOD_PATCH, $this->path('Étui'), $patch, 'user_admin', $code, $detail, $language);
+
+        self::assertSame($before, $this->storedCatalog());
+    }
+
+    /**
+     * @return Generator<string, array{array<string, mixed>, int, string}>
+     */
+    public static function provideRefusedUpdates(): Generator
+    {
+        foreach (['title', 'subtitle', 'description'] as $field) {
+            yield ucfirst($field) . ' empty' => [[$field => ''], Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('%1$s: The %1$s must be at least 2 characters long.', $field)];
         }
 
-        $this->testException(Request::METHOD_POST, self::URL_API_OPE, $options, $exception);
+        yield 'A good change beside a wrong one' => [['price' => 3, 'title' => 'a'], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: The title must be at least 2 characters long.'];
+        yield 'A good change beside a title already used' => [['price' => 3, 'title' => 'Zone'], Response::HTTP_CONFLICT, 'Product title is already used.'];
+        yield 'Identifier of another product' => [
+            ['id' => self::UNKNOWN_ID, 'price' => 3],
+            Response::HTTP_BAD_REQUEST,
+            'The iri "' . self::UNKNOWN . '" does not reference the correct resource.',
+        ];
     }
 
-    public function testGetCatalogProduct(): void
+    // ------------------------------------------------------------------ suppression
+
+    public function testAProductIsDeletedOnce(): void
     {
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
+        self::assertSame([Response::HTTP_NO_CONTENT, []], $this->send(Request::METHOD_DELETE, $this->path('Étui'), null, 'user_admin'));
 
-        $assertSerialization = [
-            'hasKey' => [
-                'id',
-                'title',
-                'subtitle',
-                'description',
-                'price',
-                'slug',
-                'imageUrl',
-                ['category' => ['id', 'title']],
-                'createdAt',
-                'updatedAt',
-            ],
-            'hasNotKey' => [
-                'imageFile',
-            ],
-        ];
-
-        $this->testSuccess(
-            Request::METHOD_GET,
-            $this->iri,
-            [
-                'auth_bearer' => $adminToken,
-            ],
-            Response::HTTP_OK,
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => $assertSerialization,
-            ],
-        );
+        $this->fails(Request::METHOD_GET, $this->path('Étui'), null, null, Response::HTTP_NOT_FOUND, 'Product not found.');
+        $this->fails(Request::METHOD_DELETE, $this->path('Étui'), null, 'user_admin', Response::HTTP_NOT_FOUND, 'Product not found.');
+        self::assertSame([['Anneau', 'Zone', 'tapis'], '3', '1'], $this->titles([]));
+        self::assertSame(['Cuir' => 2, 'Laine' => 1, 'Vide' => 0], $this->counts());
     }
 
-    public static function provideUpdateCatalogProductSuccess(): Generator
+    public function testADeletedProductTakesItsImageWithIt(): void
     {
-        $fakeData = self::getFakeDataCatalogProduct();
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
+        $image = basename($this->uploadImage());
+        self::assertTrue(InMemoryProductImageStorage::has($image));
 
-        $assertSerialization = [
-            'hasKey' => [
-                'id',
-                'title',
-                'subtitle',
-                'description',
-                'price',
-                'slug',
-                'imageUrl',
-                ['category' => ['id', 'title']],
-                'createdAt',
-                'updatedAt',
-            ],
-            'hasNotKey' => [
-                'imageFile',
-            ],
-        ];
+        $this->send(Request::METHOD_DELETE, $this->path('Étui'), null, 'user_admin');
 
-        yield 'Full' => [
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => [
-                    'Content-Type' => 'application/merge-patch+json',
-                ],
-                'json' => [
-                    'title' => $fakeData['title'],
-                    'subtitle' => $fakeData['subtitle'],
-                    'description' => $fakeData['description'],
-                    'price' => $fakeData['price'],
-                ],
-            ],
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => $assertSerialization,
-                BaseTest::ASSERTION_TYPE['EQUAL'] => [
-                    'title' => $fakeData['title'],
-                    'subtitle' => $fakeData['subtitle'],
-                    'description' => $fakeData['description'],
-                    'price' => $fakeData['price'],
-                ],
-            ],
-        ];
-
-        yield 'Partial: title only' => [
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => [
-                    'Content-Type' => 'application/merge-patch+json',
-                ],
-                'json' => [
-                    'title' => $fakeData['title'],
-                ],
-            ],
-            [
-                BaseTest::ASSERTION_TYPE['SERIALIZATION'] => $assertSerialization,
-                BaseTest::ASSERTION_TYPE['EQUAL'] => [
-                    'title' => $fakeData['title'],
-                ],
-            ],
-        ];
+        self::assertFalse(InMemoryProductImageStorage::has($image));
     }
 
-    #[DataProvider('provideUpdateCatalogProductSuccess')]
-    public function testUpdateCatalogProductSuccess(
-        array $options,
-        array $asserts,
-    ): void {
-        $this->testSuccess(
-            Request::METHOD_PATCH,
-            $this->iri,
-            $options,
-            Response::HTTP_OK,
-            $asserts,
-        );
-    }
+    // ------------------------------------------------------------------ droits et forme des requetes
 
-    public static function provideUpdateProductException(): Generator
+    /**
+     * @param array<string, mixed>|null $payload
+     */
+    #[TestWith([Request::METHOD_POST, false, ['title' => 'Neuf']])]
+    #[TestWith([Request::METHOD_PATCH, true, ['price' => 3]])]
+    #[TestWith([Request::METHOD_DELETE, true, null])]
+    public function testOnlyAnAdministratorChangesTheProducts(string $method, bool $isItem, ?array $payload): void
     {
-        $memberToken = self::PLACEHOLDERS['TOKENS']['MEMBER'];
+        $before = $this->storedCatalog();
+        $path = $isItem ? $this->path('Étui') : self::PRODUCTS;
 
-        yield 'No role' => [
-            [
-                'headers' => [
-                    'Content-Type' => 'application/merge-patch+json',
-                ],
-                'json' => [
-                    'title' => 'Updated title',
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_UNAUTHORIZED,
-                'message' => 'HTTP 401 returned',
-            ],
-        ];
+        self::assertSame(Response::HTTP_UNAUTHORIZED, $this->send($method, $path, $payload, null)[0]);
+        self::assertSame(Response::HTTP_FORBIDDEN, $this->send($method, $path, $payload, 'user_member')[0]);
+        self::assertSame(Response::HTTP_FORBIDDEN, $this->send($method, $path, $payload, 'user_moder')[0]);
 
-        yield 'Not admin' => [
-            [
-                'auth_bearer' => $memberToken,
-                'headers' => [
-                    'Content-Type' => 'application/merge-patch+json',
-                ],
-                'json' => [
-                    'title' => 'Updated title',
-                ],
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_FORBIDDEN,
-                'message' => 'Access Denied',
-            ],
-        ];
+        self::assertSame($before, $this->storedCatalog());
     }
 
-    #[DataProvider('provideUpdateProductException')]
-    public function testUpdateProductException(
-        array $options,
-        array $exception,
-    ): void {
-        $this->testException(Request::METHOD_PATCH, $this->iri, $options, $exception);
-    }
-
-    public static function provideDeleteCatalogProductSuccess(): Generator
+    #[TestWith([Request::METHOD_POST, false, 'application/json', '{', Response::HTTP_BAD_REQUEST])]
+    #[TestWith([Request::METHOD_POST, false, 'application/xml', '<a/>', Response::HTTP_UNSUPPORTED_MEDIA_TYPE])]
+    #[TestWith([Request::METHOD_PATCH, true, 'application/merge-patch+json', '{', Response::HTTP_BAD_REQUEST])]
+    #[TestWith([Request::METHOD_PATCH, true, 'application/json', '{"price":3}', Response::HTTP_UNSUPPORTED_MEDIA_TYPE])]
+    #[TestWith([Request::METHOD_PUT, true, 'application/json', '{"price":3}', Response::HTTP_METHOD_NOT_ALLOWED])]
+    public function testARequestInTheWrongFormIsRefused(string $method, bool $isItem, string $type, string $body, int $code): void
     {
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
+        $before = $this->storedCatalog();
 
-        yield 'Full: Admin' => [
-            [
-                'auth_bearer' => $adminToken,
-            ],
-        ];
-    }
-
-    #[DataProvider('provideDeleteCatalogProductSuccess')]
-    public function testDeleteCatalogProductSuccess(
-        array $options,
-    ): void {
-        $this->testSuccess(
-            Request::METHOD_DELETE,
-            $this->iri,
-            $options,
-            Response::HTTP_NO_CONTENT,
-        );
-    }
-
-    public static function provideDeleteCatalogProductException(): Generator
-    {
-        $memberToken = self::PLACEHOLDERS['TOKENS']['MEMBER'];
-
-        yield 'No role' => [
-            [],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_UNAUTHORIZED,
-                'message' => 'HTTP 401 returned',
-            ],
-        ];
-
-        yield 'Not admin' => [
-            [
-                'auth_bearer' => $memberToken,
-            ],
-            [
-                'class' => ClientExceptionInterface::class,
-                'code' => Response::HTTP_FORBIDDEN,
-                'message' => 'Access Denied',
-            ],
-        ];
-    }
-
-    #[DataProvider('provideDeleteCatalogProductException')]
-    public function testDeleteCatalogProductException(
-        array $options,
-        array $exception,
-    ): void {
-        $this->testException(Request::METHOD_DELETE, $this->iri, $options, $exception);
-    }
-
-    public static function provideProductNotFoundException(): Generator
-    {
-        $adminToken = self::PLACEHOLDERS['TOKENS']['ADMIN'];
-
-        yield 'Get not found' => [
-            Request::METHOD_GET,
-            self::URL_API_OPE . '/' . self::UNKNOWN_ID,
-            [],
-        ];
-        yield 'Patch not found' => [
-            Request::METHOD_PATCH,
-            self::URL_API_OPE . '/' . self::UNKNOWN_ID,
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => [
-                    'Content-Type' => 'application/merge-patch+json',
-                ],
-                'json' => [
-                    'title' => 'Updated title',
-                ],
-            ],
-        ];
-        yield 'Delete not found' => [
-            Request::METHOD_DELETE,
-            self::URL_API_OPE . '/' . self::UNKNOWN_ID,
-            [
-                'auth_bearer' => $adminToken,
-            ],
-        ];
-        yield 'Image not found' => [
-            Request::METHOD_POST,
-            self::URL_API_OPE . '/' . self::UNKNOWN_ID . '/image',
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => ['Content-Type' => 'multipart/form-data'],
-                'extra' => [
-                    'files' => [
-                        'imageFile' => self::PLACEHOLDERS['IMAGES']['PRODUCT'],
-                    ],
-                ],
-            ],
-        ];
-        yield 'Get invalid id' => [
-            Request::METHOD_GET,
-            self::URL_API_OPE . '/' . self::INVALID_ID,
-            [],
-        ];
-        yield 'Patch invalid id' => [
-            Request::METHOD_PATCH,
-            self::URL_API_OPE . '/' . self::INVALID_ID,
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => [
-                    'Content-Type' => 'application/merge-patch+json',
-                ],
-                'json' => [
-                    'title' => 'Updated title',
-                ],
-            ],
-        ];
-        yield 'Delete invalid id' => [
-            Request::METHOD_DELETE,
-            self::URL_API_OPE . '/' . self::INVALID_ID,
-            [
-                'auth_bearer' => $adminToken,
-            ],
-        ];
-        yield 'Image invalid id' => [
-            Request::METHOD_POST,
-            self::URL_API_OPE . '/' . self::INVALID_ID . '/image',
-            [
-                'auth_bearer' => $adminToken,
-                'headers' => ['Content-Type' => 'multipart/form-data'],
-                'extra' => [
-                    'files' => [
-                        'imageFile' => self::PLACEHOLDERS['IMAGES']['PRODUCT'],
-                    ],
-                ],
-            ],
-        ];
-    }
-
-    #[DataProvider('provideProductNotFoundException')]
-    public function testProductNotFoundException(
-        string $method,
-        string $uri,
-        array $options,
-    ): void {
-        $this->testException($method, $uri, $options, [
-            'class' => ClientExceptionInterface::class,
-            'code' => Response::HTTP_NOT_FOUND,
+        $response = $this->request($method, $isItem ? $this->path('Étui') : self::PRODUCTS, [
+            'auth_bearer' => $this->getToken('user_admin'),
+            'headers' => ['Content-Type' => $type],
+            'body' => $body,
         ]);
+
+        self::assertSame($code, $response?->getStatusCode());
+        self::assertSame($before, $this->storedCatalog());
+    }
+
+    // ------------------------------------------------------------------ image
+
+    /**
+     * L'image envoyee ne sert a personne : elle ne doit pas rester dans le bucket.
+     */
+    public function testTheImageOfAnUnknownProductIsNotKept(): void
+    {
+        $response = $this->request(Request::METHOD_POST, self::UNKNOWN . '/image', [
+            'auth_bearer' => $this->getToken('user_admin'),
+            'headers' => ['Content-Type' => 'multipart/form-data', 'Accept-Language' => 'fr'],
+            'extra' => ['files' => ['imageFile' => $this->getImage('product.jpg')]],
+        ]);
+
+        self::assertSame(Response::HTTP_NOT_FOUND, $response?->getStatusCode());
+        self::assertSame('Produit introuvable.', $response->toArray(false)['detail'] ?? null);
+        self::assertSame(0, InMemoryProductImageStorage::count());
     }
 
     public static function provideUploadImageProductSuccess(): Generator
@@ -786,7 +512,7 @@ final class ProductTest extends BaseTest
     {
         $this->testSuccess(
             Request::METHOD_POST,
-            $this->iri . '/image',
+            $this->path('Étui') . '/image',
             $this->imageOptions($image),
             Response::HTTP_OK,
             [
@@ -807,7 +533,7 @@ final class ProductTest extends BaseTest
 
         // Le produit relu porte la nouvelle image. La purge du cache n'est pas prouvee ici (cache
         // `array` par noyau en test) : `CacheInvalidationMiddlewareTest` la couvre.
-        $product = $this->testSuccess(Request::METHOD_GET, $this->iri, [], Response::HTTP_OK);
+        $product = $this->testSuccess(Request::METHOD_GET, $this->path('Étui'), [], Response::HTTP_OK);
         $this->assertSame($second, $product['imageUrl'] ?? null);
     }
 
@@ -849,7 +575,7 @@ final class ProductTest extends BaseTest
     {
         $this->testException(
             Request::METHOD_POST,
-            $this->iri . '/image',
+            $this->path('Étui') . '/image',
             $this->imageOptions($image, $language),
             [
                 'class' => ClientExceptionInterface::class,
@@ -969,7 +695,7 @@ final class ProductTest extends BaseTest
     ): void {
         $this->testException(
             Request::METHOD_POST,
-            $this->iri . '/image',
+            $this->path('Étui') . '/image',
             $options,
             $exception
         );
@@ -979,7 +705,7 @@ final class ProductTest extends BaseTest
     {
         $result = $this->testSuccess(
             Request::METHOD_POST,
-            $this->iri . '/image',
+            $this->path('Étui') . '/image',
             $this->imageOptions(self::PLACEHOLDERS['IMAGES']['PRODUCT']),
             Response::HTTP_OK,
         );
@@ -1007,15 +733,67 @@ final class ProductTest extends BaseTest
         ];
     }
 
-    private static function getFakeDataCatalogProduct(): array
-    {
-        $faker = Factory::create();
+    // ------------------------------------------------------------------ aides
 
+    private function path(string $title): string
+    {
+        return self::PRODUCTS . '/' . $this->ids[$title];
+    }
+
+    /**
+     * Un produit tel que l'administrateur le voit, categorie comprise.
+     *
+     * @return array<string, mixed>
+     */
+    private function shown(string $title): array
+    {
+        [$code, $product] = $this->send(Request::METHOD_GET, $this->path($title), null, 'user_admin');
+        self::assertSame(Response::HTTP_OK, $code);
+
+        return $product;
+    }
+
+    /**
+     * @param array<string, mixed> $query
+     *
+     * @return array{list<string>, string, string} les titres de la page, le nombre de produits, de pages
+     */
+    private function titles(array $query): array
+    {
+        [$products, $total, $pages] = $this->listed(self::PRODUCTS, $query, null);
+
+        return [array_column($products, 'title'), $total, $pages];
+    }
+
+    /**
+     * @return array<string, int> le nombre de produits que chaque categorie affiche
+     */
+    private function counts(): array
+    {
+        return array_column($this->listed(self::CATEGORIES, ['order' => ['title' => 'asc']], null)[0], 'nbProduct', 'title');
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function payload(): array
+    {
         return [
-            'title' => $faker->sentence(3),
-            'subtitle' => $faker->sentence(5),
-            'description' => $faker->text(),
-            'price' => $faker->randomFloat(2, 10, 500),
+            'title' => 'Neuf',
+            'subtitle' => 'Un sous-titre',
+            'description' => 'Une description',
+            'price' => 12.5,
+            'category' => self::CATEGORIES . '/' . $this->ids['Vide'],
         ];
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     *
+     * @return array{int, array<string, mixed>}
+     */
+    private function create(array $payload): array
+    {
+        return $this->send(Request::METHOD_POST, self::PRODUCTS, $payload + $this->payload(), 'user_admin');
     }
 }

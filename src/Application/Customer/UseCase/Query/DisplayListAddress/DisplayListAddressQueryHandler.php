@@ -11,6 +11,7 @@ use App\Application\Shared\CQRS\Query\QueryHandlerInterface;
 use App\Application\Shared\ReadModel\Pagination;
 use App\Domain\Customer\Model\Address;
 use App\Domain\Customer\ValueObject\CustomerId;
+use DateTimeImmutable;
 use Normalizer;
 
 /**
@@ -109,7 +110,7 @@ final readonly class DisplayListAddressQueryHandler implements QueryHandlerInter
             'name' => static fn (Address $address): string => self::sortable($address->getLabel()),
             'city' => static fn (Address $address): string => self::sortable($address->getCity()),
             'country' => static fn (Address $address): string => self::sortable($address->getCountry()),
-            'createdAt' => static fn (Address $address): string => $address->getCreatedAt()->format('c'),
+            'createdAt' => static fn (Address $address): DateTimeImmutable => $address->getCreatedAt(),
         ];
 
         // Du dernier critère au premier : `usort()` est stable, le tri fait en dernier l'emporte.

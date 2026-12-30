@@ -145,6 +145,19 @@ final class AddressTest extends BaseTest
         yield 'Unknown direction' => [['order' => ['name' => 'up']], $everything];
     }
 
+    /**
+     * Trois ajouts a la suite tiennent souvent dans la meme seconde, que la reponse n'affiche pas plus
+     * finement : le tri, lui, doit les departager.
+     */
+    public function testAddressesAddedInTheSameSecondAreSorted(): void
+    {
+        foreach (['Un', 'Deux', 'Trois'] as $name) {
+            $this->add(['name' => $name], 'user_member_1');
+        }
+
+        self::assertSame(['Trois', 'Deux', 'Un'], array_column($this->listed(self::ADDRESSES, ['order' => ['createdAt' => 'desc']], 'user_member_1')[0], 'name'));
+    }
+
     // ------------------------------------------------------------------ ajout
 
     public function testAnAddressIsAdded(): void

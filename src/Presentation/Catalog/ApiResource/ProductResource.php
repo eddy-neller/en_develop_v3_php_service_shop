@@ -95,18 +95,21 @@ use Symfony\Component\Serializer\Attribute\Groups;
                     new Model\Parameter(
                         name: 'title',
                         in: 'query',
+                        description: 'Searches the title alone, whatever the case and with or without accents.',
                         required: false,
                         schema: ['type' => 'string'],
                     ),
                     new Model\Parameter(
                         name: 'subtitle',
                         in: 'query',
+                        description: 'Searches the subtitle alone, whatever the case and with or without accents.',
                         required: false,
                         schema: ['type' => 'string'],
                     ),
                     new Model\Parameter(
                         name: 'description',
                         in: 'query',
+                        description: 'Searches the description alone, whatever the case and with or without accents.',
                         required: false,
                         schema: ['type' => 'string'],
                     ),

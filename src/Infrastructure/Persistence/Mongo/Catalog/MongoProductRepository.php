@@ -12,7 +12,6 @@ use App\Domain\Catalog\ValueObject\ProductTitle;
 use App\Infrastructure\Adapter\Uuid\UuidGeneratorInterface;
 use Doctrine\ODM\MongoDB\DocumentManager;
 use Doctrine\ODM\MongoDB\Query\Builder;
-use MongoDB\BSON\Regex;
 
 final readonly class MongoProductRepository implements ProductRepositoryInterface
 {
@@ -215,14 +214,9 @@ final readonly class MongoProductRepository implements ProductRepositoryInterfac
     private function applyFilters(Builder $builder, array $filters): Builder
     {
         foreach (['title', 'subtitle', 'description'] as $field) {
-            $value = $filters[$field] ?? null;
-            // MongoDB refuse un texte qui n'est pas de l'UTF-8 (`?title=%FF`) : filtre ignore.
-            if (is_string($value) && '' !== trim($value) && mb_check_encoding($value, 'UTF-8')) {
-                // Equivalent du LIKE '%...%' : une regex ancree nulle part, insensible
-                // a la casse. `preg_quote` evite qu'une saisie utilisateur devienne un motif.
-                $builder->field($field)->equals(
-                    new Regex(preg_quote(trim($value), '/'), 'i'),
-                );
+            $text = TextSearch::fromRaw($filters[$field] ?? null);
+            if (null !== $text) {
+                $builder->field($field)->equals($text);
             }
         }
 

@@ -103,9 +103,9 @@ final class ProductTest extends BaseTest
         yield 'Search that is not a pattern' => [['q' => '.*'], [], '0', '0'];
         yield 'Search and field' => [['q' => 'etui', 'subtitle' => 'lunettes'], ['Étui'], '1'];
 
-        // Un seul champ, sans la casse.
-        yield 'Title' => [['title' => ' ÉTUI '], ['Étui'], '1'];
-        yield 'Subtitle' => [['subtitle' => 'FORMAT'], ['tapis'], '1'];
+        // Un seul champ, avec la meme tolerance.
+        yield 'Title' => [['title' => ' ETUI '], ['Étui'], '1'];
+        yield 'Subtitle' => [['subtitle' => 'ETUI'], ['Anneau'], '1'];
         yield 'Description' => [['description' => 'une desc'], ['Anneau', 'Zone', 'tapis'], '3'];
         yield 'Title that is not a pattern' => [['title' => '.*'], [], '0', '0'];
         yield 'Title and subtitle' => [['title' => 'a', 'subtitle' => 'grand'], ['tapis'], '1'];

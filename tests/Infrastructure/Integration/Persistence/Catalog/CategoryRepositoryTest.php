@@ -117,6 +117,42 @@ final class CategoryRepositoryTest extends MongoPersistenceTestCase
         self::assertSame(count($expected), $result['totalItems']);
     }
 
+    /**
+     * Une meme lettre s'ecrit de plusieurs facons : l'accent est un caractere a part dans un texte copie
+     * depuis un Mac, et « œ » s'ecrit souvent « oe ».
+     */
+    public function testListSearchesEveryWayToWriteALetter(): void
+    {
+        $this->transactional->transactional(function (): void {
+            foreach (['Étui', "Ve\u{0301}lo", 'Cœur', 'Coexister', 'ÆGIR', 'Žabka', 'Zoe+'] as $title) {
+                $this->categories->save($this->aCategory($title));
+            }
+        });
+
+        $searches = [
+            "e\u{0301}tui" => ['Étui'],
+            'velo' => ["Ve\u{0301}lo"],
+            'vélo' => ["Ve\u{0301}lo"],
+            'coeur' => ['Cœur'],
+            'CŒ' => ['Coexister', 'Cœur'],
+            'coéx' => ['Coexister'],
+            'aegir' => ['ÆGIR'],
+            'æ' => ['ÆGIR'],
+            'ž' => ['Žabka'],
+            'oe+' => ['Zoe+'],
+            'cour' => [],
+        ];
+
+        foreach ($searches as $search => $expected) {
+            $found = array_map(
+                static fn (Category $category): string => $category->getTitle()->toString(),
+                $this->categories->list(['q' => (string) $search], ['title' => 'asc'], 1, 10)['items'],
+            );
+            sort($found);
+            self::assertSame($expected, $found, (string) $search);
+        }
+    }
+
     public function testListSearchesTheDescriptionWithinTheOtherFilters(): void
     {
         $root = $this->aCategory('Bagages', description: 'Étuis et housses');

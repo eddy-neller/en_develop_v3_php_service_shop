@@ -233,6 +233,12 @@ final class ProductTest extends BaseTest
             ['title' => str_repeat('é', 100), 'subtitle' => str_repeat('é', 150), 'description' => str_repeat('é', 1000)],
         ];
 
+        // Les espaces autour ne sont pas enregistres : ils ne comptent pas.
+        yield 'Longest texts, with spaces around' => [
+            ['title' => ' ' . str_repeat('a', 100) . "\n", 'subtitle' => ' ' . str_repeat('a', 150) . "\n", 'description' => ' ' . str_repeat('a', 1000) . "\n"],
+            ['title' => str_repeat('a', 100), 'subtitle' => str_repeat('a', 150), 'description' => str_repeat('a', 1000)],
+        ];
+
         // Un prix est range en centimes, au plus proche.
         foreach (['Free' => [0, 0.0], 'Whole price' => [12, 12.0], 'Highest price' => [1_000_000, 1_000_000.0], 'Cents' => [0.29, 0.29], 'Rounded up' => [19.999, 20.0], 'Rounded down' => [19.994, 19.99]] as $case => [$price, $expected]) {
             yield $case => [['price' => $price], ['price' => $expected]];
@@ -267,6 +273,7 @@ final class ProductTest extends BaseTest
 
         foreach (['title' => 100, 'subtitle' => 150, 'description' => 1000] as $field => $max) {
             yield sprintf('%s too short', ucfirst($field)) => [[$field => 'a'], $invalid, sprintf('%1$s: The %1$s must be at least 2 characters long.', $field)];
+            yield sprintf('%s too short without its spaces', ucfirst($field)) => [[$field => ' a '], $invalid, sprintf('%1$s: The %1$s must be at least 2 characters long.', $field)];
             yield sprintf('%s too long', ucfirst($field)) => [[$field => str_repeat('é', $max + 1)], $invalid, sprintf('%1$s: The %1$s must be at most %2$d characters long.', $field, $max)];
             yield sprintf('%s is a number', ucfirst($field)) => [[$field => 12], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
             yield sprintf('%s is a list', ucfirst($field)) => [[$field => ['Neuf']], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
@@ -411,7 +418,9 @@ final class ProductTest extends BaseTest
     public static function provideRefusedUpdates(): Generator
     {
         foreach (['title', 'subtitle', 'description'] as $field) {
-            yield ucfirst($field) . ' empty' => [[$field => ''], Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('%1$s: The %1$s must be at least 2 characters long.', $field)];
+            foreach (['empty' => '', 'made of spaces' => '   '] as $case => $value) {
+                yield ucfirst($field) . ' ' . $case => [[$field => $value], Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('%1$s: The %1$s must be at least 2 characters long.', $field)];
+            }
         }
 
         yield 'A good change beside a wrong one' => [['price' => 3, 'title' => 'a'], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: The title must be at least 2 characters long.'];

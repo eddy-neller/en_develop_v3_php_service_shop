@@ -224,6 +224,11 @@ final class CategoryTest extends BaseTest
             ['title' => str_repeat('é', 100), 'description' => str_repeat('é', 1000)],
             ['description' => str_repeat('é', 1000), 'title' => str_repeat('é', 100), 'slug' => str_repeat('e', 100)],
         ];
+        // Les espaces autour ne sont pas enregistres : ils ne comptent pas.
+        yield 'Longest texts, with spaces around' => [
+            ['title' => ' ' . str_repeat('a', 100) . "\n", 'description' => ' ' . str_repeat('a', 1000) . "\n"],
+            ['description' => str_repeat('a', 1000), 'title' => str_repeat('a', 100)],
+        ];
         // Tenus par le serveur.
         yield 'What the administrator does not choose' => [
             ['title' => 'Neuf', 'slug' => 'autre', 'level' => 4, 'nbProduct' => 9, 'hasChildren' => true],
@@ -255,10 +260,12 @@ final class CategoryTest extends BaseTest
         $invalid = Response::HTTP_UNPROCESSABLE_ENTITY;
 
         yield 'Title too short' => [['title' => 'a'], $invalid, 'title: The title must be at least 2 characters long.'];
+        yield 'Title too short without its spaces' => [['title' => ' a '], $invalid, 'title: The title must be at least 2 characters long.'];
         yield 'Title too long' => [['title' => str_repeat('é', 101)], $invalid, 'title: The title must be at most 100 characters long.'];
         yield 'Title of signs' => [['title' => '???'], $invalid, 'The title must contain at least one letter or digit.'];
         yield 'Title of pictures, in French' => [['title' => '🎸🎸'], $invalid, 'Le titre doit contenir au moins une lettre ou un chiffre.', 'fr'];
         yield 'Description empty' => [['description' => ''], $invalid, 'description: The description must be at least 2 characters long.'];
+        yield 'Description made of spaces' => [['description' => '   '], $invalid, 'description: The description must be at least 2 characters long.'];
         yield 'Description too long' => [['description' => str_repeat('é', 1001)], $invalid, 'description: The description must be at most 1000 characters long.'];
         yield 'Both, in French' => [
             ['title' => 'a', 'description' => 'a'],
@@ -388,6 +395,7 @@ final class CategoryTest extends BaseTest
     public static function provideRefusedUpdates(): Generator
     {
         yield 'Title empty' => [['title' => ''], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: The title must be at least 2 characters long.'];
+        yield 'Title made of spaces' => [['title' => '   '], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: The title must be at least 2 characters long.'];
         yield 'A good change beside a wrong one' => [['description' => 'Du noir', 'title' => 'a'], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: The title must be at least 2 characters long.'];
         yield 'Identifier of another category' => [
             ['id' => '5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f', 'title' => 'Neuf'],

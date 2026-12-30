@@ -14,6 +14,7 @@ final class ProductPatchInput
     #[Assert\Length(
         min: 2,
         max: 100,
+        normalizer: 'trim',
         minMessage: 'The title must be at least {{ limit }} characters long.',
         maxMessage: 'The title must be at most {{ limit }} characters long.'
     )]
@@ -23,6 +24,7 @@ final class ProductPatchInput
     #[Assert\Length(
         min: 2,
         max: 150,
+        normalizer: 'trim',
         minMessage: 'The subtitle must be at least {{ limit }} characters long.',
         maxMessage: 'The subtitle must be at most {{ limit }} characters long.'
     )]
@@ -32,6 +34,7 @@ final class ProductPatchInput
     #[Assert\Length(
         min: 2,
         max: 1000,
+        normalizer: 'trim',
         minMessage: 'The description must be at least {{ limit }} characters long.',
         maxMessage: 'The description must be at most {{ limit }} characters long.'
     )]

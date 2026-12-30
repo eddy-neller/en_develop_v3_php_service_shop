@@ -252,6 +252,21 @@ final class CustomerTest extends BaseTest
         self::assertSame(4, $this->customers()->countDocuments());
     }
 
+    /**
+     * Un double clic : la premiere creation n'est pas encore validee quand la seconde arrive.
+     */
+    public function testTwoCreationsAtOnceDoNotFailTheServer(): void
+    {
+        $session = $this->getManager()->getClient()->startSession();
+        $session->startTransaction();
+        $this->customers()->insertOne(['_id' => self::NEW_ACCOUNT, 'userAccountId' => self::NEW_ACCOUNT], ['session' => $session]);
+
+        $this->fails(Request::METHOD_POST, self::CUSTOMERS, ['userAccountId' => self::NEW_ACCOUNT], 'user_admin', Response::HTTP_CONFLICT, 'La ressource a été modifiée entre-temps, veuillez réessayer.', 'fr');
+
+        $session->abortTransaction();
+        self::assertSame(4, $this->customers()->countDocuments());
+    }
+
     // ------------------------------------------------------------------ desactivation
 
     public function testACustomerIsDisabledThenReactivated(): void

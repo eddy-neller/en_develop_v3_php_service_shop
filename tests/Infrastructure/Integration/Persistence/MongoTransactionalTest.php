@@ -4,10 +4,20 @@ declare(strict_types=1);
 
 namespace App\Tests\Infrastructure\Integration\Persistence;
 
+use App\Domain\Catalog\Exception\CategoryTitleAlreadyUsedException;
+use App\Domain\Catalog\Exception\ProductTitleAlreadyUsedException;
 use App\Domain\Catalog\ValueObject\CategoryTitle;
+use App\Domain\Customer\Exception\CustomerAlreadyExistsException;
+use App\Domain\Customer\Model\Customer;
+use App\Domain\Customer\ValueObject\UserAccountId;
+use App\Domain\Ordering\Model\Cart;
 use App\Domain\SharedKernel\Exception\ConcurrentModificationException;
 use App\Domain\SharedKernel\Exception\ConflictInterface;
+use DateTimeImmutable;
 use Doctrine\ODM\MongoDB\LockException;
+use Generator;
+use MongoDB\Driver\Exception\ServerException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Throwable;
 
@@ -34,6 +44,8 @@ use Throwable;
  */
 final class MongoTransactionalTest extends MongoPersistenceTestCase
 {
+    private const string ACCOUNT = '0b0f4d2e-5d0c-4a52-9d6b-0d5e6d8b7a11';
+
     /**
      * Le cas nominal documente dans AGENTS.md : creer un produit et toucher sa categorie
      * dans un meme cas d'usage commite les deux agregats ensemble.
@@ -160,7 +172,96 @@ final class MongoTransactionalTest extends MongoPersistenceTestCase
     }
 
     /**
-     * Le pendant du precedent : toute autre defaillance doit continuer de ressortir intacte.
+     * Les cas d'usage verifient l'unicite avant d'ecrire, mais deux requetes simultanees passent
+     * toutes les deux ce controle : l'index unique arrete la seconde, qui doit recevoir la meme
+     * reponse que si elle etait arrivee plus tard.
+     *
+     * @param class-string<Throwable> $expected
+     */
+    #[DataProvider('provideDuplicates')]
+    public function testAValueAlreadyTakenIsAConflict(string $collection, array $taken, string $expected): void
+    {
+        $guitares = $this->aCategory('Guitares');
+        $customer = Customer::create($this->customers->nextIdentity(), new DateTimeImmutable(), UserAccountId::fromString(self::ACCOUNT));
+        $this->database()->selectCollection($collection)->insertOne($taken);
+
+        $failed = $this->transactionalFailure(function () use ($collection, $guitares, $customer): void {
+            match ($collection) {
+                'category' => $this->categories->save($guitares),
+                'product' => $this->products->save($this->aProduct('Jazz Bass', $guitares->getId())),
+                default => $this->customers->save($customer),
+            };
+        });
+
+        self::assertInstanceOf($expected, $failed);
+        self::assertInstanceOf(ConflictInterface::class, $failed);
+        self::assertInstanceOf(ServerException::class, $failed->getPrevious());
+        self::assertSame(1, $this->countIn($collection, []));
+    }
+
+    /**
+     * @return Generator<string, array{string, array<string, string>, class-string<Throwable>}>
+     */
+    public static function provideDuplicates(): Generator
+    {
+        yield 'Category title' => ['category', ['_id' => 'x', 'title' => 'Guitares', 'slug' => 'x'], CategoryTitleAlreadyUsedException::class];
+        yield 'Category slug' => ['category', ['_id' => 'x', 'title' => 'guitares', 'slug' => 'guitares'], CategoryTitleAlreadyUsedException::class];
+        yield 'Product title' => ['product', ['_id' => 'x', 'title' => 'Jazz Bass', 'slug' => 'x'], ProductTitleAlreadyUsedException::class];
+        yield 'Product slug' => ['product', ['_id' => 'x', 'title' => 'jazz bass', 'slug' => 'jazz-bass'], ProductTitleAlreadyUsedException::class];
+        yield 'Account of a customer' => ['customer', ['_id' => 'x', 'userAccountId' => self::ACCOUNT], CustomerAlreadyExistsException::class];
+    }
+
+    /**
+     * Deux premiers ajouts au panier : rien n'est « deja pris » pour le client, il n'a qu'a recommencer.
+     */
+    public function testASecondCartForTheSameCustomerIsToBeRetried(): void
+    {
+        $customerId = $this->customers->nextIdentity();
+
+        $failed = $this->transactionalFailure(function () use ($customerId): void {
+            $this->carts->save(Cart::create($this->carts->nextIdentity(), $customerId, new DateTimeImmutable()));
+            // `save()` a cherche le panier du client et n'en a pas trouve : l'autre arrive juste apres.
+            $this->database()->selectCollection('cart')->insertOne(['_id' => 'x', 'customerId' => $customerId->toString()]);
+        });
+
+        self::assertInstanceOf(ConcurrentModificationException::class, $failed);
+        self::assertInstanceOf(ServerException::class, $failed->getPrevious());
+    }
+
+    /**
+     * L'autre ecriture n'est pas encore validee : MongoDB ne sait pas si la valeur sera prise.
+     */
+    public function testAWriteThatMeetsAnotherOneInProgressIsToBeRetried(): void
+    {
+        $session = $this->documentManager->getClient()->startSession();
+        $session->startTransaction();
+        $this->database()->selectCollection('category')->insertOne(['_id' => 'x', 'title' => 'Guitares', 'slug' => 'guitares'], ['session' => $session]);
+
+        $failed = $this->transactionalFailure(fn () => $this->categories->save($this->aCategory('Guitares')));
+        $session->abortTransaction();
+
+        self::assertInstanceOf(ConcurrentModificationException::class, $failed);
+        self::assertSame(0, $this->countIn('category', []));
+    }
+
+    /**
+     * Un index qu'aucune regle metier n'explique, ici la cle du document : c'est un bug, pas un conflit.
+     */
+    public function testAnUnexpectedDuplicateIsLeftUntouched(): void
+    {
+        $raw = null;
+
+        try {
+            $this->database()->selectCollection('category')->insertMany([['_id' => 'x', 'title' => 'A', 'slug' => 'a'], ['_id' => 'x', 'title' => 'B', 'slug' => 'b']]);
+        } catch (ServerException $raw) {
+        }
+
+        self::assertInstanceOf(ServerException::class, $raw);
+        self::assertSame($raw, $this->transactionalFailure(static fn () => throw $raw));
+    }
+
+    /**
+     * Toute autre defaillance doit continuer de ressortir intacte.
      * Traduire trop large masquerait un vrai bug derriere un 409 rejouable.
      */
     public function testAnyOtherFailureIsLeftUntouched(): void

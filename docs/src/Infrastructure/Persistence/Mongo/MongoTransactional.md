@@ -20,7 +20,7 @@ handler Application
             `-- en cas d'erreur : DocumentManager::clear(), puis rethrow
 ```
 
-Le resultat du callback est retourne sans transformation. Toute exception provenant du callback ou du `flush()` est propagee a l'appelant. Avant cette propagation, `clear()` detache les documents encore suivis par l'ODM : un `persist()` effectue avant l'echec ne peut pas etre emporte par le flush d'une requete ulterieure.
+Le resultat du callback est retourne sans transformation. Toute exception provenant du callback ou du `flush()` est propagee a l'appelant, telle quelle sauf les trois refus de la section suivante. Avant cette propagation, `clear()` detache les documents encore suivis par l'ODM : un `persist()` effectue avant l'echec ne peut pas etre emporte par le flush d'une requete ulterieure.
 
 ## Invariant de flush unique
 
@@ -29,6 +29,18 @@ Avec Doctrine ODM, la transaction multi-documents couvre les operations d'un mem
 Cette repartition permet, par exemple, de creer un produit et d'incrementer le compteur denormalise de sa categorie dans le meme cas d'usage : les deux documents sont valides ensemble, ou aucun ne l'est. Ajouter un flush dans un repository couperait cette unite de travail et pourrait rendre un etat partiel visible sans faire echouer le demarrage.
 
 Le callback doit rester court et se limiter aux operations locales au catalogue. Les lectures de type `findById()` ou `findByTitle()` ne constituent pas une protection contre une ecriture concurrente : les index uniques MongoDB restent l'autorite pour les contraintes d'unicite.
+
+## Les refus traduits en 409
+
+Deux requetes simultanees passent toutes les deux le controle du handler (« ce titre est-il libre ? ») : c'est la base qui arrete la seconde. Sans traduction, elle repondrait 500.
+
+| Refus | Exemple | Exception levee |
+|---|---|---|
+| verrou optimiste (`LockException`) | deux adresses ajoutees en meme temps | `ConcurrentModificationException` |
+| ecriture d'une autre transaction en cours (code 112) | la meme creation envoyee deux fois | `ConcurrentModificationException` |
+| index unique (code 11000) | « Éclair » puis « eclair » : deux titres, un seul slug | celle de l'index, dans `UNIQUE_INDEXES` |
+
+Un index unique ajoute au mapping s'ajoute aussi a `UNIQUE_INDEXES` ; sinon son refus reste un 500. L'inbox (`processed_event_uniq`) en est absente expres : ses appelants sont des workers, que Messenger fait recommencer.
 
 ## Prerequis MongoDB
 

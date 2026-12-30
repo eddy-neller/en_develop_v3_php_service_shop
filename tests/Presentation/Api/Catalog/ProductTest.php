@@ -356,6 +356,24 @@ final class ProductTest extends BaseTest
             ],
         ];
 
+        yield 'Same title but for the case and the punctuation' => [
+            [
+                'auth_bearer' => $adminToken,
+                'json' => [
+                    'title' => 'PRODUCT TITLE 1 !',
+                    'subtitle' => 'Test subtitle',
+                    'description' => 'Test description',
+                    'price' => 29.99,
+                    'category' => $categoryIri,
+                ],
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_CONFLICT,
+                'message' => 'Product title is already used.',
+            ],
+        ];
+
         yield 'Category as an object' => [
             [
                 'auth_bearer' => $adminToken,

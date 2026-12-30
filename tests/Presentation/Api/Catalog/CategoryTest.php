@@ -280,6 +280,19 @@ final class CategoryTest extends BaseTest
                 'message' => 'Category title is already used.',
             ],
         ];
+        yield 'Same title but for the case and the punctuation' => [
+            [
+                'auth_bearer' => $adminToken,
+                'json' => [
+                    'title' => 'SHOP CATEGORY LEVEL 1 TITLE 1 !',
+                ],
+            ],
+            [
+                'class' => ClientExceptionInterface::class,
+                'code' => Response::HTTP_CONFLICT,
+                'message' => 'Category title is already used.',
+            ],
+        ];
         yield 'Parent as an object' => [
             [
                 'auth_bearer' => $adminToken,

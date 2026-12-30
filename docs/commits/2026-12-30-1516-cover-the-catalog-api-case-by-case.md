@@ -1,7 +1,7 @@
 # Couvrir l'API du catalogue cas par cas
 
 > `2a42804` · *Cover the catalog API case by case*
-> mercredi 30 décembre 2026, 15:16 · 4 fichiers, +1011 −1261 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:16 · 4 fichiers, +1011 −1261 · sur `main`
 
 ## En bref
 

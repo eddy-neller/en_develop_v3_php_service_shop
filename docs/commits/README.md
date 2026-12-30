@@ -5,9 +5,6 @@ tests prouvent, et le piège à connaître. À lire dans l'ordre : beaucoup de c
 
 Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le code et `AGENTS.md` font foi.
 
-**(b)** : commit de la branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12/2026. Un
-rebase changerait son hash, pas son contenu.
-
 | Mois | Commits |
 |---|---|
 | [Août 2026](#août-2026) | 9 |
@@ -356,11 +353,11 @@ rebase changerait son hash, pas son contenu.
 | 14:53 | [Départager les adresses ajoutées dans la même seconde](2026-12-30-1453-sort-the-addresses-added-in-the-same-second.md) `b372db0` | Le tri comparait des dates arrondies à la seconde. |
 | 14:54 | [Trouver un client par un identifiant en majuscules](2026-12-30-1454-find-a-customer-by-an-account-id-in-upper-case.md) `6dd4735` | Le filtre de l'admin ne trouvait rien pour un identifiant collé en majuscules. |
 | 14:55 | [Un seul message pour un champ d'adresse vide](2026-12-30-1455-answer-one-message-for-an-empty-field-of-an-address.md) `fb326ba` | Il en donnait deux : « ne doit pas être vide » et « au moins 2 caractères ». |
-| 15:16 | [Couvrir l'API du catalogue cas par cas](2026-12-30-1516-cover-the-catalog-api-case-by-case.md) `2a42804` (b) | Tests seulement : réponses entières, filtres, refus, compteurs de produits. |
-| 15:36 | [Protéger le catalogue des écritures simultanées](2026-12-30-1536-protect-the-catalog-from-simultaneous-writes.md) `1e68565` (b) | Une écriture devancée par une autre est rejouée toute seule. |
-| 15:39 | [Refuser un prix au-dessus d'un million d'euros](2026-12-30-1539-refuse-a-product-price-above-a-million-euros.md) `8bbb768` (b) | Un prix démesuré était enregistré comme 0 euro. |
-| 15:40 | [Ignorer les espaces autour des champs du catalogue](2026-12-30-1540-ignore-the-spaces-around-the-fields-of-the-catalog.md) `4b19fba` (b) | Même règle que pour les adresses. |
-| 15:41 | [Un seul message pour un champ vide du catalogue](2026-12-30-1541-answer-one-message-for-an-empty-field-of-the-catalog.md) `0eb6c7f` (b) | Même règle que pour les adresses. |
-| 15:48 | [Lire le filtre « parent » comme le filtre « catégorie »](2026-12-30-1548-read-the-parent-filter-like-the-category-filter.md) `7f0918e` (b) | Deux filtres du même genre, lus de deux façons. |
-| 15:49 | [Retirer le tri des produits par titre de catégorie](2026-12-30-1549-remove-the-product-sort-by-category-title.md) `5e980a4` (b) | L'API le documentait, mais il n'a jamais rien fait. |
-| 15:50 | [Chercher dans le catalogue quelle que soit l'écriture d'une lettre](2026-12-30-1550-search-the-catalog-whatever-the-way-a-letter-is-written.md) `38f038f` (b) | « velo », « vélo » et « œ » / « oe » se trouvent entre eux. |
+| 15:16 | [Couvrir l'API du catalogue cas par cas](2026-12-30-1516-cover-the-catalog-api-case-by-case.md) `2a42804` | Tests seulement : réponses entières, filtres, refus, compteurs de produits. |
+| 15:36 | [Protéger le catalogue des écritures simultanées](2026-12-30-1536-protect-the-catalog-from-simultaneous-writes.md) `1e68565` | Une écriture devancée par une autre est rejouée toute seule. |
+| 15:39 | [Refuser un prix au-dessus d'un million d'euros](2026-12-30-1539-refuse-a-product-price-above-a-million-euros.md) `8bbb768` | Un prix démesuré était enregistré comme 0 euro. |
+| 15:40 | [Ignorer les espaces autour des champs du catalogue](2026-12-30-1540-ignore-the-spaces-around-the-fields-of-the-catalog.md) `4b19fba` | Même règle que pour les adresses. |
+| 15:41 | [Un seul message pour un champ vide du catalogue](2026-12-30-1541-answer-one-message-for-an-empty-field-of-the-catalog.md) `0eb6c7f` | Même règle que pour les adresses. |
+| 15:48 | [Lire le filtre « parent » comme le filtre « catégorie »](2026-12-30-1548-read-the-parent-filter-like-the-category-filter.md) `7f0918e` | Deux filtres du même genre, lus de deux façons. |
+| 15:49 | [Retirer le tri des produits par titre de catégorie](2026-12-30-1549-remove-the-product-sort-by-category-title.md) `5e980a4` | L'API le documentait, mais il n'a jamais rien fait. |
+| 15:50 | [Chercher dans le catalogue quelle que soit l'écriture d'une lettre](2026-12-30-1550-search-the-catalog-whatever-the-way-a-letter-is-written.md) `38f038f` | « velo », « vélo » et « œ » / « oe » se trouvent entre eux. |

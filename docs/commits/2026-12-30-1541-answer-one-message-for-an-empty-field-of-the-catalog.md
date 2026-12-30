@@ -1,7 +1,7 @@
 # Un seul message pour un champ vide du catalogue
 
 > `0eb6c7f` · *Answer one message for an empty field of the catalog*
-> mercredi 30 décembre 2026, 15:41 · 4 fichiers, +48 −32 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:41 · 4 fichiers, +48 −32 · sur `main`
 
 ## Le changement : `CategoryPostInput.php` et `ProductPostInput.php`
 

@@ -1,7 +1,7 @@
 # Refuser un prix au-dessus d'un million d'euros
 
 > `8bbb768` · *Refuse a product price above a million euros*
-> mercredi 30 décembre 2026, 15:39 · 12 fichiers, +109 −3 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:39 · 12 fichiers, +109 −3 · sur `main`
 
 ## En bref
 

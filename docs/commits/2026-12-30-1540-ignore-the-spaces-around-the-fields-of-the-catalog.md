@@ -1,7 +1,7 @@
 # Ignorer les espaces autour des champs du catalogue
 
 > `4b19fba` · *Ignore the spaces around the fields of the catalog*
-> mercredi 30 décembre 2026, 15:40 · 6 fichiers, +32 −5 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:40 · 6 fichiers, +32 −5 · sur `main`
 
 ## Le changement
 

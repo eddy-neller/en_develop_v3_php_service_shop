@@ -1,7 +1,7 @@
 # Protéger le catalogue des écritures simultanées
 
 > `1e68565` · *Protect the catalog from simultaneous writes*
-> mercredi 30 décembre 2026, 15:36 · 23 fichiers, +575 −134 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:36 · 23 fichiers, +575 −134 · sur `main`
 
 ## En bref
 

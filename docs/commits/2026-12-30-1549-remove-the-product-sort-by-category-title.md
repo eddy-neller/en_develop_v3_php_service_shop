@@ -1,7 +1,7 @@
 # Retirer le tri des produits par titre de catégorie
 
 > `5e980a4` · *Remove the product sort by category title*
-> mercredi 30 décembre 2026, 15:49 · 6 fichiers, +6 −12 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:49 · 6 fichiers, +6 −12 · sur `main`
 
 ## En bref
 

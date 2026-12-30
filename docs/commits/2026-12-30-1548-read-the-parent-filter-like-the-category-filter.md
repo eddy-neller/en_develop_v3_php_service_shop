@@ -1,7 +1,7 @@
 # Lire le filtre « parent » comme le filtre « catégorie »
 
 > `7f0918e` · *Read the parent filter like the category filter*
-> mercredi 30 décembre 2026, 15:48 · 6 fichiers, +43 −36 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:48 · 6 fichiers, +43 −36 · sur `main`
 
 ## En bref
 

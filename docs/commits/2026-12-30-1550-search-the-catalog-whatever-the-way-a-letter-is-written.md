@@ -1,7 +1,7 @@
 # Chercher dans le catalogue quelle que soit l'écriture d'une lettre
 
 > `38f038f` · *Search the catalog whatever the way a letter is written*
-> mercredi 30 décembre 2026, 15:50 · 6 fichiers, +65 −17 · branche `chore/catalog-api-tests`, pas encore sur `main` au 30/12
+> mercredi 30 décembre 2026, 15:50 · 6 fichiers, +65 −17 · sur `main`
 
 ## En bref
 

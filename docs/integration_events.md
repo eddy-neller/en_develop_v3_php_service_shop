@@ -28,7 +28,7 @@ publication SNS, côté émetteur, est en place et décrite dans
 |---|---|
 | `identity.user.registered` | provisionner le client du compte |
 | `identity.user.created_by_admin` | la même — le shop a besoin du même client |
-| `identity.user.deleted` | désactiver le client définitivement (`accountDeleted`), ou poser une pierre tombale |
+| `identity.user.deleted` | désactiver le client définitivement (`accountDeleted`), effacer ses adresses et son panier ; ou poser une pierre tombale |
 
 **Aucune donnée personnelle n'y circule, sauf le pseudo** (`username`, sur les créations et le
 renommage). Le shop l'ignore : il ne lit que l'identifiant du compte, et ne connaît ni l'e-mail ni

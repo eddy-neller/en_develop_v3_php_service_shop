@@ -410,6 +410,30 @@ final class CustomerTest extends BaseTest
         yield 'Delete an address' => [Request::METHOD_DELETE, self::ADDRESSES . '/{id}', null, Response::HTTP_NO_CONTENT];
     }
 
+    /**
+     * Un client desactive retrouve tout a son retour ; un compte supprime ne revient pas, et ne laisse
+     * ni nom, ni adresse, ni telephone.
+     */
+    #[TestWith([CustomerStatus::ACTIVE])]
+    #[TestWith([CustomerStatus::DISABLED])]
+    public function testADeletedAccountLeavesNoAddress(int $status): void
+    {
+        $this->change('user_member', ['status' => $status]);
+        $before = $this->stored('user_member');
+        $other = $this->stored('user_moder');
+        self::assertCount(1, $before['addresses']);
+
+        $this->deleteAccount('user_member');
+
+        $customer = $this->send(Request::METHOD_GET, $this->path('user_member'), null, 'user_admin')[1];
+        self::assertSame(
+            [$before['_id'], CustomerStatus::DISABLED, true, 0, []],
+            [$customer['id'], $customer['status'], $customer['accountDeleted'], $customer['nbAddress'], $customer['addresses']],
+        );
+        self::assertSame([], $this->stored('user_member')['addresses'] ?? []);
+        self::assertSame($other, $this->stored('user_moder'));
+    }
+
     // ------------------------------------------------------------------ droits et forme des requetes
 
     /**

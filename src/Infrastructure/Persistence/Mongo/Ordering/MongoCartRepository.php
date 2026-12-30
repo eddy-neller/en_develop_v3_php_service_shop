@@ -49,6 +49,16 @@ final readonly class MongoCartRepository implements CartRepositoryInterface
         $this->documentManager->persist($document);
     }
 
+    public function delete(DomainCart $cart): void
+    {
+        $document = $this->findDocument($cart->getOwnerId());
+        if (null === $document) {
+            return;
+        }
+
+        $this->documentManager->remove($document);
+    }
+
     private function findDocument(CustomerId $ownerId): ?CartDocument
     {
         $document = $this->documentManager

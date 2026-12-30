@@ -179,9 +179,11 @@ final class CustomerTest extends TestCase
         self::assertSame($untouched, $customer->getUpdatedAt());
     }
 
-    public function testADeletedAccountDisablesTheCustomerAndRecordsTheEvent(): void
+    public function testADeletedAccountDisablesTheCustomerErasesTheirAddressesAndRecordsTheEvent(): void
     {
         $customer = $this->aCustomer(new DateTimeImmutable('2025-01-01 10:00:00'));
+        $this->addAddress($customer, self::ADDRESS_A, new DateTimeImmutable('2025-01-01 10:00:00'));
+        $this->addAddress($customer, self::ADDRESS_B, new DateTimeImmutable('2025-01-01 10:00:00'));
         $customer->clearDomainEvents();
 
         $deletedAt = new DateTimeImmutable('2025-01-02 10:00:00');
@@ -189,6 +191,7 @@ final class CustomerTest extends TestCase
 
         self::assertTrue($customer->isAccountDeleted());
         self::assertTrue($customer->getStatus()->isDisabled());
+        self::assertSame([], $customer->getAddresses());
         self::assertSame($deletedAt, $customer->getUpdatedAt());
 
         $events = $customer->releaseEvents();

@@ -142,10 +142,12 @@ final class Customer
     }
 
     /**
-     * Le compte n'existe plus chez son emetteur : le client est desactive, et le reste.
+     * Le compte n'existe plus chez son emetteur : le client est desactive, et le reste. Ses adresses
+     * partent avec le compte : un nom, une rue, un telephone, que plus personne ne pourrait effacer.
      *
      * Le fait se retient meme si un administrateur l'avait deja desactive, sinon il pourrait le
-     * reactiver ensuite. Dans ce cas aucun evenement ne part : pour ses lectures, rien ne change.
+     * reactiver ensuite. Dans ce cas aucun evenement ne part : le cache ne garde que
+     * des clients actifs, il n'y a rien a purger.
      */
     public function markAccountDeleted(DateTimeImmutable $now): void
     {
@@ -155,6 +157,7 @@ final class Customer
 
         $this->disable($now);
         $this->accountDeleted = true;
+        $this->addresses = [];
         $this->touch($now);
     }
 

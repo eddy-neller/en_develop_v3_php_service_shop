@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Application\Customer\UseCase\Command\DisableCustomerForAccount;
 
 use App\Application\Customer\Port\CustomerRepositoryInterface;
+use App\Application\Ordering\Port\CartRepositoryInterface;
 use App\Application\Shared\CQRS\Command\CommandHandlerInterface;
 use App\Application\Shared\Port\ClockInterface;
 use App\Application\Shared\Port\DomainEventBusInterface;
@@ -29,6 +30,9 @@ use App\Domain\Customer\ValueObject\UserAccountId;
  *   rend l'ordre des messages indifferent : le provisionnement arrive ensuite la trouve et
  *   s'arrete, la ou sans elle il creerait un client actif pour un compte supprime.
  *
+ * Dans les deux premiers cas, ses adresses et son panier sont effaces dans la meme transaction. Une
+ * simple desactivation, elle, garde tout : un administrateur peut revenir dessus.
+ *
  * La pierre tombale publie donc `CustomerCreatedEvent` puis `CustomerDisabledEvent` : le client
  * a bien existe, fut-ce une milliseconde, et un consommateur de ces evenements doit voir les deux.
  */
@@ -36,6 +40,7 @@ final readonly class DisableCustomerForAccountCommandHandler implements CommandH
 {
     public function __construct(
         private CustomerRepositoryInterface $repository,
+        private CartRepositoryInterface $cartRepository,
         private ClockInterface $clock,
         private TransactionalInterface $transactional,
         private DomainEventBusInterface $eventBus,
@@ -64,6 +69,12 @@ final readonly class DisableCustomerForAccountCommandHandler implements CommandH
             $customer->markAccountDeleted($now);
 
             $this->repository->save($customer);
+
+            $cart = $this->cartRepository->findByOwner($customer->getId());
+            if (null !== $cart) {
+                $this->cartRepository->delete($cart);
+            }
+
             $this->eventBus->publishAll($customer->releaseEvents());
         });
     }

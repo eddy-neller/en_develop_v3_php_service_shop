@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Tests\Presentation\Api\Customer;
 
 use App\Application\Customer\Port\CustomerRepositoryInterface;
+use App\Application\Customer\UseCase\Command\DisableCustomerForAccount\DisableCustomerForAccountCommand;
+use App\Application\Shared\CQRS\Command\CommandBusInterface;
 use App\Application\Shared\Port\TransactionalInterface;
 use App\Infrastructure\Persistence\Mongo\Customer\CustomerDocument;
 use MongoDB\Collection;
@@ -57,6 +59,18 @@ trait CustomerTestDataTrait
     protected function change(string $username, array $values): void
     {
         $this->customers()->updateOne(['userAccountId' => $this->userIdOf($username)], ['$set' => $values]);
+        $this->getManager()->clear();
+    }
+
+    /**
+     * Ce que declenche `identity.user.deleted`, sans passer par le bus.
+     */
+    protected function deleteAccount(string $username): void
+    {
+        $commandBus = static::getContainer()->get(CommandBusInterface::class);
+        self::assertInstanceOf(CommandBusInterface::class, $commandBus);
+
+        $commandBus->dispatch(new DisableCustomerForAccountCommand($this->userIdOf($username)));
         $this->getManager()->clear();
     }
 

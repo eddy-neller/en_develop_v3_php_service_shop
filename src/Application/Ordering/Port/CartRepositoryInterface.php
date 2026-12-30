@@ -38,4 +38,6 @@ interface CartRepositoryInterface
     public function findByOwner(CustomerId $ownerId): ?Cart;
 
     public function save(Cart $cart): void;
+
+    public function delete(Cart $cart): void;
 }

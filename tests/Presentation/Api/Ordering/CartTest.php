@@ -380,6 +380,18 @@ final class CartTest extends BaseTest
         $this->refuses($method, $this->withProduct($path), $this->withRealProduct($payload), Response::HTTP_FORBIDDEN, 'Customer is disabled.');
     }
 
+    public function testADeletedAccountLeavesNoCart(): void
+    {
+        $this->add($this->case, 2);
+        $this->add($this->strap, 5, 'user_admin');
+
+        $this->deleteAccount('user_member');
+
+        self::assertNull($this->storedCart());
+        self::assertSame([$this->strap => 5], $this->summary($this->cart('user_admin'))[0]);
+        $this->refuses(Request::METHOD_POST, self::ITEMS, ['productId' => $this->case], Response::HTTP_FORBIDDEN, 'Customer is disabled.');
+    }
+
     /**
      * @return Generator<string, array{string, string, array<string, mixed>|null}>
      */

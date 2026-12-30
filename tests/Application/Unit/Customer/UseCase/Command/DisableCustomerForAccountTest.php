@@ -7,6 +7,7 @@ namespace App\Tests\Application\Unit\Customer\UseCase\Command;
 use App\Application\Customer\Port\CustomerRepositoryInterface;
 use App\Application\Customer\UseCase\Command\DisableCustomerForAccount\DisableCustomerForAccountCommand;
 use App\Application\Customer\UseCase\Command\DisableCustomerForAccount\DisableCustomerForAccountCommandHandler;
+use App\Application\Ordering\Port\CartRepositoryInterface;
 use App\Application\Shared\Port\ClockInterface;
 use App\Application\Shared\Port\DomainEventBusInterface;
 use App\Application\Shared\Port\TransactionalInterface;
@@ -15,6 +16,8 @@ use App\Domain\Customer\Event\Customer\CustomerDisabledEvent;
 use App\Domain\Customer\Model\Customer;
 use App\Domain\Customer\ValueObject\CustomerId;
 use App\Domain\Customer\ValueObject\UserAccountId;
+use App\Domain\Ordering\Model\Cart;
+use App\Domain\Ordering\ValueObject\CartId;
 use App\Domain\SharedKernel\Event\DomainEventInterface;
 use DateTimeImmutable;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -28,9 +31,13 @@ final class DisableCustomerForAccountTest extends TestCase
 
     private const string ACCOUNT_ID = '550e8400-e29b-41d4-a716-446655440011';
 
+    private const string CART_ID = '550e8400-e29b-41d4-a716-446655440013';
+
     private const string NOW = '2025-01-02 10:00:00';
 
     private CustomerRepositoryInterface&MockObject $repository;
+
+    private CartRepositoryInterface&MockObject $cartRepository;
 
     /** @var list<DomainEventInterface> */
     private array $publishedEvents = [];
@@ -40,6 +47,7 @@ final class DisableCustomerForAccountTest extends TestCase
     protected function setUp(): void
     {
         $this->repository = $this->createMock(CustomerRepositoryInterface::class);
+        $this->cartRepository = $this->createMock(CartRepositoryInterface::class);
         $this->publishedEvents = [];
 
         $clock = $this->createStub(ClockInterface::class);
@@ -59,6 +67,7 @@ final class DisableCustomerForAccountTest extends TestCase
 
         $this->handler = new DisableCustomerForAccountCommandHandler(
             $this->repository,
+            $this->cartRepository,
             $clock,
             $transactional,
             $eventBus,
@@ -70,6 +79,8 @@ final class DisableCustomerForAccountTest extends TestCase
         $customer = $this->anActiveCustomer();
         $this->repository->expects($this->once())->method('findByUserAccountId')->willReturn($customer);
         $this->repository->expects($this->once())->method('save')->with($customer);
+
+        $this->expectTheCartToBeDeleted($customer);
 
         $this->handler->handle(new DisableCustomerForAccountCommand(self::ACCOUNT_ID));
 
@@ -89,6 +100,8 @@ final class DisableCustomerForAccountTest extends TestCase
         $this->repository->expects($this->once())->method('findByUserAccountId')->willReturn(null);
 
         $saved = null;
+        $this->cartRepository->expects($this->once())->method('findByOwner')->willReturn(null);
+        $this->cartRepository->expects($this->never())->method('delete');
         $this->repository->expects($this->once())->method('save')
             ->willReturnCallback(function (Customer $customer) use (&$saved): void {
                 $saved = $customer;
@@ -116,6 +129,7 @@ final class DisableCustomerForAccountTest extends TestCase
 
         $this->repository->expects($this->once())->method('findByUserAccountId')->willReturn($customer);
         $this->repository->expects($this->once())->method('save')->with($customer);
+        $this->expectTheCartToBeDeleted($customer);
 
         $this->handler->handle(new DisableCustomerForAccountCommand(self::ACCOUNT_ID));
 
@@ -135,10 +149,19 @@ final class DisableCustomerForAccountTest extends TestCase
 
         $this->repository->expects($this->once())->method('findByUserAccountId')->willReturn($customer);
         $this->repository->expects($this->never())->method('save');
+        $this->cartRepository->expects($this->never())->method('delete');
 
         $this->handler->handle(new DisableCustomerForAccountCommand(self::ACCOUNT_ID));
 
         self::assertSame([], $this->publishedEvents);
+    }
+
+    private function expectTheCartToBeDeleted(Customer $customer): void
+    {
+        $cart = Cart::create(CartId::fromString(self::CART_ID), $customer->getId(), new DateTimeImmutable('2025-01-01 10:00:00'));
+
+        $this->cartRepository->expects($this->once())->method('findByOwner')->with($customer->getId())->willReturn($cart);
+        $this->cartRepository->expects($this->once())->method('delete')->with($cart);
     }
 
     private function anActiveCustomer(): Customer

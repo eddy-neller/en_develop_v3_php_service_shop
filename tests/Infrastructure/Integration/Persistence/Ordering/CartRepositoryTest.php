@@ -84,6 +84,27 @@ final class CartRepositoryTest extends MongoPersistenceTestCase
         self::assertSame([], $reloaded->getLines());
     }
 
+    public function testDeletingRemovesThatCartOnly(): void
+    {
+        $cart = $this->aCart();
+        $other = Cart::create(
+            $this->carts->nextIdentity(),
+            CustomerId::fromString('550e8400-e29b-41d4-a716-446655440011'),
+            new DateTimeImmutable('2025-01-01 10:00:00'),
+        );
+        $this->transactional->transactional(function () use ($cart, $other): void {
+            $this->carts->save($cart);
+            $this->carts->save($other);
+        });
+
+        // La seconde fois, il n'y a plus rien a retirer.
+        foreach ([1, 2] as $ignored) {
+            $this->transactional->transactional(fn () => $this->carts->delete($cart));
+        }
+
+        self::assertSame([0, 1], [$this->countIn('cart', ['customerId' => self::CUSTOMER_ID]), $this->countIn('cart', [])]);
+    }
+
     /**
      * L'index unique remplace un verrou pessimiste sur la ligne du
      * client avant toute creation. Deux paniers pour un meme proprietaire sont impossibles.

@@ -293,6 +293,8 @@ final class CategoryTest extends BaseTest
     public static function provideRefusedCreations(): Generator
     {
         yield 'Title null' => [['title' => null], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+        yield 'Title empty' => [['title' => ''], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: This value should not be blank.'];
+        yield 'Title made of spaces' => [['title' => '   '], Response::HTTP_UNPROCESSABLE_ENTITY, 'title: This value should not be blank.'];
         yield 'An identifier is not chosen' => [['id' => '5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f'], Response::HTTP_BAD_REQUEST, 'Update is not allowed for this operation.'];
     }
 

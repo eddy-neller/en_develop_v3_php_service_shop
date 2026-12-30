@@ -318,6 +318,12 @@ final class ProductTest extends BaseTest
             yield ucfirst($field) . ' null' => [[$field => null], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
         }
 
+        foreach (['title', 'subtitle', 'description'] as $field) {
+            foreach (['empty' => '', 'made of spaces' => '   '] as $case => $value) {
+                yield ucfirst($field) . ' ' . $case => [[$field => $value], Response::HTTP_UNPROCESSABLE_ENTITY, $field . ': This value should not be blank.'];
+            }
+        }
+
         yield 'An identifier is not chosen' => [['id' => self::UNKNOWN_ID], Response::HTTP_BAD_REQUEST, 'Update is not allowed for this operation.'];
     }
 

@@ -11,14 +11,16 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class CategoryPostInput
 {
     #[Groups(['shop_category:write'])]
-    #[Assert\NotBlank(normalizer: 'trim')]
-    #[Assert\Length(
-        min: 2,
-        max: 100,
-        normalizer: 'trim',
-        minMessage: 'The title must be at least {{ limit }} characters long.',
-        maxMessage: 'The title must be at most {{ limit }} characters long.'
-    )]
+    #[Assert\Sequentially([
+        new Assert\NotBlank(normalizer: 'trim'),
+        new Assert\Length(
+            min: 2,
+            max: 100,
+            normalizer: 'trim',
+            minMessage: 'The title must be at least {{ limit }} characters long.',
+            maxMessage: 'The title must be at most {{ limit }} characters long.'
+        ),
+    ])]
     public string $title;
 
     #[Groups(['shop_category:write'])]

@@ -11,36 +11,42 @@ use Symfony\Component\Validator\Constraints as Assert;
 final class ProductPostInput
 {
     #[Groups(['shop_product:write'])]
-    #[Assert\NotBlank(normalizer: 'trim')]
-    #[Assert\Length(
-        min: 2,
-        max: 100,
-        normalizer: 'trim',
-        minMessage: 'The title must be at least {{ limit }} characters long.',
-        maxMessage: 'The title must be at most {{ limit }} characters long.'
-    )]
+    #[Assert\Sequentially([
+        new Assert\NotBlank(normalizer: 'trim'),
+        new Assert\Length(
+            min: 2,
+            max: 100,
+            normalizer: 'trim',
+            minMessage: 'The title must be at least {{ limit }} characters long.',
+            maxMessage: 'The title must be at most {{ limit }} characters long.'
+        ),
+    ])]
     public string $title;
 
     #[Groups(['shop_product:write'])]
-    #[Assert\NotBlank(normalizer: 'trim')]
-    #[Assert\Length(
-        min: 2,
-        max: 150,
-        normalizer: 'trim',
-        minMessage: 'The subtitle must be at least {{ limit }} characters long.',
-        maxMessage: 'The subtitle must be at most {{ limit }} characters long.'
-    )]
+    #[Assert\Sequentially([
+        new Assert\NotBlank(normalizer: 'trim'),
+        new Assert\Length(
+            min: 2,
+            max: 150,
+            normalizer: 'trim',
+            minMessage: 'The subtitle must be at least {{ limit }} characters long.',
+            maxMessage: 'The subtitle must be at most {{ limit }} characters long.'
+        ),
+    ])]
     public string $subtitle;
 
     #[Groups(['shop_product:write'])]
-    #[Assert\NotBlank(normalizer: 'trim')]
-    #[Assert\Length(
-        min: 2,
-        max: 1000,
-        normalizer: 'trim',
-        minMessage: 'The description must be at least {{ limit }} characters long.',
-        maxMessage: 'The description must be at most {{ limit }} characters long.'
-    )]
+    #[Assert\Sequentially([
+        new Assert\NotBlank(normalizer: 'trim'),
+        new Assert\Length(
+            min: 2,
+            max: 1000,
+            normalizer: 'trim',
+            minMessage: 'The description must be at least {{ limit }} characters long.',
+            maxMessage: 'The description must be at most {{ limit }} characters long.'
+        ),
+    ])]
     public string $description;
 
     #[Groups(['shop_product:write'])]

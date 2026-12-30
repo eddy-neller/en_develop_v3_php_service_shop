@@ -110,7 +110,8 @@ final readonly class MongoCustomerRepository implements CustomerRepositoryInterf
         $userAccountId = $filters['userAccountId'] ?? null;
         // MongoDB refuse un texte qui n'est pas de l'UTF-8 (`?userAccountId=%FF`) : filtre ignore.
         if (is_string($userAccountId) && '' !== trim($userAccountId) && mb_check_encoding($userAccountId, 'UTF-8')) {
-            $builder->field('userAccountId')->equals(trim($userAccountId));
+            // L'identifiant est range en minuscules, et MongoDB compare a la lettre pres.
+            $builder->field('userAccountId')->equals(strtolower(trim($userAccountId)));
         }
 
         $status = $filters['status'] ?? null;

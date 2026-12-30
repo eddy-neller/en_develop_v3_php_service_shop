@@ -99,6 +99,7 @@ final class CustomerTest extends BaseTest
         $account = $this->userIdOf('user_moder');
 
         self::assertSame([['user_moder'], '1', '1'], $this->names(['userAccountId' => ' ' . $account . ' ']));
+        self::assertSame([['user_moder'], '1', '1'], $this->names(['userAccountId' => strtoupper($account)]));
         self::assertSame([[], '0', '0'], $this->names(['userAccountId' => substr($account, 0, 8)]));
         self::assertSame([[], '0', '0'], $this->names(['userAccountId' => $account, 'status' => CustomerStatus::DISABLED]));
     }

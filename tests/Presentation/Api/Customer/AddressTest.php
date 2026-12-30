@@ -195,6 +195,8 @@ final class AddressTest extends BaseTest
         yield 'Shortest texts' => [array_fill_keys(array_keys(self::FIELDS), 'ab'), array_fill_keys(array_keys(self::FIELDS), 'ab')];
         // Deux octets par caractere : la borne compte des caracteres.
         yield 'Longest texts, with accents' => [$longest, $longest];
+        // Les espaces autour ne sont pas enregistres : ils ne comptent pas.
+        yield 'Longest texts, with spaces around' => [array_map(static fn (string $value): string => ' ' . $value . "\n", $longest), $longest];
         // Tenus par le serveur.
         yield 'What the customer does not choose' => [
             ['isDefault' => true, 'createdAt' => self::SEEDED_AT, 'ownerId' => '5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f'],
@@ -235,6 +237,7 @@ final class AddressTest extends BaseTest
 
         foreach (self::FIELDS as $field => [$label, $max]) {
             yield sprintf('%s too short', ucfirst($field)) => [[$field => 'a'], $invalid, sprintf('%s: The %s must be at least 2 characters long.', $field, $label)];
+            yield sprintf('%s too short without its spaces', ucfirst($field)) => [[$field => ' a '], $invalid, sprintf('%s: The %s must be at least 2 characters long.', $field, $label)];
             yield sprintf('%s too long', ucfirst($field)) => [[$field => str_repeat('é', $max + 1)], $invalid, sprintf('%s: The %s must be at most %d characters long.', $field, $label, $max)];
             yield sprintf('%s is a number', ucfirst($field)) => [[$field => 75_001], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
         }
@@ -257,6 +260,7 @@ final class AddressTest extends BaseTest
             yield ucfirst($field) . ' null' => [[$field => null], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
         }
 
+        yield 'Company made of spaces' => [['company' => '   '], Response::HTTP_UNPROCESSABLE_ENTITY, 'company: The company must be at least 2 characters long.'];
         yield 'An identifier is not chosen' => [['id' => '5f0c8a4e-2b1d-4c3a-9e7f-1a2b3c4d5e6f'], Response::HTTP_BAD_REQUEST, 'Update is not allowed for this operation.'];
     }
 
@@ -362,7 +366,9 @@ final class AddressTest extends BaseTest
     public static function provideRefusedUpdates(): Generator
     {
         foreach (self::FIELDS as $field => [$label]) {
-            yield ucfirst($field) . ' empty' => [[$field => ''], Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('%s: The %s must be at least 2 characters long.', $field, $label)];
+            foreach (['empty' => '', 'made of spaces' => '   '] as $case => $value) {
+                yield ucfirst($field) . ' ' . $case => [[$field => $value], Response::HTTP_UNPROCESSABLE_ENTITY, sprintf('%s: The %s must be at least 2 characters long.', $field, $label)];
+            }
         }
 
         yield 'A good change beside a wrong one' => [['city' => 'Lyon', 'zip' => ''], Response::HTTP_UNPROCESSABLE_ENTITY, 'zip: The zipcode must be at least 2 characters long.'];

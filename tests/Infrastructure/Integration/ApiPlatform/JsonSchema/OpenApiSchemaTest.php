@@ -50,17 +50,65 @@ final class OpenApiSchemaTest extends WebTestCase
     }
 
     /**
-     * @return array<string, array<string, mixed>>
+     * API Platform describes every route as an action on the resource: adding a product would read
+     * "Creates a ShopCart resource", and its 404 would be missing.
      */
-    private function responseSchemas(): array
+    public function testTheCartRoutesSayWhatTheyDoToItsProducts(): void
+    {
+        $paths = $this->document()['paths'];
+        $items = $paths['/api/shop/me/cart/items'];
+        $item = $paths['/api/shop/me/cart/items/{productId}'];
+
+        self::assertSame('Adds a product to the cart.', $items['post']['summary']);
+        self::assertSame(['201', '400', '403', '404', '422'], $this->statuses($items['post']));
+        self::assertSame(
+            '#/components/schemas/Error',
+            $items['post']['responses']['404']['content']['application/problem+json']['schema']['$ref'],
+        );
+        self::assertSame(['200', '400', '403', '404', '422'], $this->statuses($item['patch']));
+        self::assertSame(['204', '403', '404'], $this->statuses($item['delete']));
+
+        foreach (['patch', 'delete'] as $method) {
+            self::assertSame(['productId', 'Product identifier'], [
+                $item[$method]['parameters'][0]['name'],
+                $item[$method]['parameters'][0]['description'],
+            ]);
+        }
+    }
+
+    /**
+     * @param array{responses: array<int|string, mixed>} $operation
+     *
+     * @return list<string>
+     */
+    private function statuses(array $operation): array
+    {
+        $statuses = array_map(strval(...), array_keys($operation['responses']));
+        sort($statuses);
+
+        return $statuses;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function document(): array
     {
         self::ensureKernelShutdown();
         $client = self::createClient();
         $client->request('GET', '/api/docs.jsonopenapi');
         self::assertResponseIsSuccessful();
 
+        return json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private function responseSchemas(): array
+    {
         /** @var array{components: array{schemas: array<string, array<string, mixed>>}} $document */
-        $document = json_decode((string) $client->getResponse()->getContent(), true, flags: JSON_THROW_ON_ERROR);
+        $document = $this->document();
 
         // Réponses de l'application : ni entrées (`*Input`), ni erreurs d'API Platform.
         return array_filter(

@@ -20,6 +20,7 @@ use App\Presentation\Ordering\State\Cart\CartLineDeleteProcessor;
 use App\Presentation\Ordering\State\Cart\CartLinePatchProcessor;
 use App\Presentation\Ordering\State\Cart\CartLinePostProcessor;
 use App\Presentation\RouteRequirements;
+use ArrayObject;
 use DateTimeImmutable;
 use Symfony\Component\Serializer\Attribute\Groups;
 
@@ -28,22 +29,43 @@ use Symfony\Component\Serializer\Attribute\Groups;
     operations: [
         new Get(
             uriTemplate: '/cart',
-            openapi: new Model\Operation(security: [['JWT' => []]]),
+            openapi: new Model\Operation(
+                responses: [200 => new Model\Response('The cart')],
+                summary: 'Shows the cart of the current customer.',
+                description: 'The cart is empty, without `id` nor dates, until the first product is added. A product removed from the catalog is no longer shown.',
+                security: [['JWT' => []]],
+            ),
             name: self::PREFIX_NAME . 'get',
             provider: CartGetProvider::class,
         ),
         new Post(
             uriTemplate: '/cart/items',
-            openapi: new Model\Operation(security: [['JWT' => []]]),
+            openapi: new Model\Operation(
+                responses: [
+                    201 => new Model\Response('The cart, with the product'),
+                    404 => new Model\Response('Product or customer not found', new ArrayObject([
+                        'application/problem+json' => ['schema' => ['$ref' => '#/components/schemas/Error']],
+                    ])),
+                ],
+                summary: 'Adds a product to the cart.',
+                description: 'A product already in the cart sees its quantity increased. A line holds 99 at most.',
+                requestBody: new Model\RequestBody('The product to add', required: true),
+                security: [['JWT' => []]],
+            ),
             input: CartLinePostInput::class,
             name: self::PREFIX_NAME . 'item-post',
             processor: CartLinePostProcessor::class,
         ),
         new Patch(
             uriTemplate: '/cart/items/{productId}',
-            uriVariables: ['productId' => new Link(fromClass: CartResource::class, identifiers: ['productId'])],
+            uriVariables: ['productId' => new Link(fromClass: CartResource::class, identifiers: ['productId'], description: 'Product identifier')],
             requirements: ['productId' => RouteRequirements::UUID],
-            openapi: new Model\Operation(security: [['JWT' => []]]),
+            openapi: new Model\Operation(
+                responses: [200 => new Model\Response('The cart, with the new quantity')],
+                summary: 'Changes the quantity of a product of the cart.',
+                requestBody: new Model\RequestBody('The new quantity', required: true),
+                security: [['JWT' => []]],
+            ),
             input: CartLinePatchInput::class,
             read: false,
             name: self::PREFIX_NAME . 'item-patch',
@@ -51,10 +73,14 @@ use Symfony\Component\Serializer\Attribute\Groups;
         ),
         new Delete(
             uriTemplate: '/cart/items/{productId}',
-            uriVariables: ['productId' => new Link(fromClass: CartResource::class, identifiers: ['productId'])],
+            uriVariables: ['productId' => new Link(fromClass: CartResource::class, identifiers: ['productId'], description: 'Product identifier')],
             requirements: ['productId' => RouteRequirements::UUID],
             status: 204,
-            openapi: new Model\Operation(security: [['JWT' => []]]),
+            openapi: new Model\Operation(
+                responses: [204 => new Model\Response('Product removed from the cart')],
+                summary: 'Removes a product from the cart.',
+                security: [['JWT' => []]],
+            ),
             output: false,
             read: false,
             name: self::PREFIX_NAME . 'item-delete',
@@ -63,7 +89,11 @@ use Symfony\Component\Serializer\Attribute\Groups;
         new Delete(
             uriTemplate: '/cart',
             status: 204,
-            openapi: new Model\Operation(security: [['JWT' => []]]),
+            openapi: new Model\Operation(
+                responses: [204 => new Model\Response('Cart emptied')],
+                summary: 'Empties the cart.',
+                security: [['JWT' => []]],
+            ),
             output: false,
             name: self::PREFIX_NAME . 'delete',
             processor: CartDeleteProcessor::class,

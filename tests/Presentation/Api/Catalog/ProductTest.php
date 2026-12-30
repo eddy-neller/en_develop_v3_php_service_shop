@@ -234,7 +234,7 @@ final class ProductTest extends BaseTest
         ];
 
         // Un prix est range en centimes, au plus proche.
-        foreach (['Free' => [0, 0.0], 'Whole price' => [12, 12.0], 'Cents' => [0.29, 0.29], 'Rounded up' => [19.999, 20.0], 'Rounded down' => [19.994, 19.99]] as $case => [$price, $expected]) {
+        foreach (['Free' => [0, 0.0], 'Whole price' => [12, 12.0], 'Highest price' => [1_000_000, 1_000_000.0], 'Cents' => [0.29, 0.29], 'Rounded up' => [19.999, 20.0], 'Rounded down' => [19.994, 19.99]] as $case => [$price, $expected]) {
             yield $case => [['price' => $price], ['price' => $expected]];
         }
 
@@ -286,6 +286,12 @@ final class ProductTest extends BaseTest
         foreach ([-0.01, -10] as $price) {
             yield sprintf('Price %s', $price) => [['price' => $price], $invalid, 'price: This value should be either positive or zero.'];
         }
+
+        foreach ([1_000_000.01, 1e17, 1e300] as $price) {
+            yield sprintf('Price %s', $price) => [['price' => $price], $invalid, 'price: The price must be at most 1000000 euros.'];
+        }
+
+        yield 'Price too high, in French' => [['price' => 2_000_000], $invalid, 'price: Le prix ne peut pas dépasser 1000000 euros.', 'fr'];
 
         foreach (['a text' => '12.5', 'a boolean' => true, 'a list' => [12.5]] as $case => $price) {
             yield 'Price is ' . $case => [['price' => $price], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];

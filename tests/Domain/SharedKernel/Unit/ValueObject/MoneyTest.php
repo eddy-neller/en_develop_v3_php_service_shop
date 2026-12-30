@@ -7,6 +7,7 @@ namespace App\Tests\Domain\SharedKernel\Unit\ValueObject;
 use App\Domain\SharedKernel\Exception\InvalidMoneyException;
 use App\Domain\SharedKernel\ValueObject\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class MoneyTest extends TestCase
@@ -25,6 +26,22 @@ final class MoneyTest extends TestCase
         $this->expectExceptionMessage('Money amount cannot be negative.');
 
         Money::fromInt(-1);
+    }
+
+    /**
+     * Range dans un entier, 1e300 donnait 0, et 1e17 un nombre negatif.
+     */
+    #[TestWith([1e17])]
+    #[TestWith([1e300])]
+    #[TestWith([-1e300])]
+    #[TestWith([INF])]
+    #[TestWith([NAN])]
+    public function testFromEurosThrowsWhenTheAmountDoesNotFit(float $euros): void
+    {
+        $this->expectException(InvalidMoneyException::class);
+        $this->expectExceptionMessage('Money amount is too large.');
+
+        Money::fromEuros($euros);
     }
 
     public function testFromIntThrowsWhenCurrencyEmpty(): void

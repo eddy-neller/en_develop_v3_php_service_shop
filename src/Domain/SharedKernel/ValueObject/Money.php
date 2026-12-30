@@ -31,7 +31,10 @@ final readonly class Money
 
     public static function fromEuros(float $euros, string $currency = 'EUR'): self
     {
-        return self::fromInt((int) round($euros * 100), $currency);
+        $cents = round($euros * 100);
+        self::assertFitsInAnInteger($cents);
+
+        return self::fromInt((int) $cents, $currency);
     }
 
     public function add(self $other): self
@@ -84,6 +87,14 @@ final readonly class Money
     {
         if ($amount < 0) {
             throw InvalidMoneyException::negativeAmount();
+        }
+    }
+
+    /** Au-dela, PHP range n'importe quoi dans l'entier : 1e300 euros devenaient 0. */
+    private static function assertFitsInAnInteger(float $amount): void
+    {
+        if (!is_finite($amount) || abs($amount) >= (float) PHP_INT_MAX) {
+            throw InvalidMoneyException::amountTooLarge();
         }
     }
 

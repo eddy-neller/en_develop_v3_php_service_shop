@@ -11,6 +11,7 @@ use App\Domain\Catalog\Event\Product\ProductImageUpdatedEvent;
 use App\Domain\Catalog\Event\Product\ProductMovedEvent;
 use App\Domain\Catalog\Event\Product\ProductRenamedEvent;
 use App\Domain\Catalog\Event\Product\ProductRepricedEvent;
+use App\Domain\Catalog\Exception\InvalidProductPriceException;
 use App\Domain\Catalog\ValueObject\CategoryId;
 use App\Domain\Catalog\ValueObject\ProductDescription;
 use App\Domain\Catalog\ValueObject\ProductId;
@@ -24,6 +25,9 @@ use DateTimeImmutable;
 final class Product
 {
     use DomainEventTrait;
+
+    /** Assez pour tout produit, et de quoi arreter une faute de frappe avant qu'elle soit en vente. */
+    private const int MAX_PRICE_IN_EUROS = 1_000_000;
 
     private function __construct(
         private ProductId $id,
@@ -49,6 +53,8 @@ final class Product
         CategoryId $categoryId,
         DateTimeImmutable $now,
     ): self {
+        self::assertPriceNotTooHigh($price);
+
         $product = new self(
             id: $id,
             title: $title,
@@ -113,6 +119,8 @@ final class Product
 
     public function reprice(Money $price, DateTimeImmutable $now): void
     {
+        self::assertPriceNotTooHigh($price);
+
         $this->price = $price;
         $this->touch($now);
 
@@ -205,6 +213,13 @@ final class Product
     public function getUpdatedAt(): DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    private static function assertPriceNotTooHigh(Money $price): void
+    {
+        if ($price->toEuros() > self::MAX_PRICE_IN_EUROS) {
+            throw InvalidProductPriceException::tooHigh(self::MAX_PRICE_IN_EUROS);
+        }
     }
 
     private function touch(DateTimeImmutable $now): void

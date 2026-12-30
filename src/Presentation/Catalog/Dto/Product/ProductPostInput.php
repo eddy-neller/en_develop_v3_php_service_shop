@@ -43,6 +43,7 @@ final class ProductPostInput
     #[Groups(['shop_product:write'])]
     #[Assert\NotBlank]
     #[Assert\PositiveOrZero]
+    #[Assert\LessThanOrEqual(value: 1_000_000, message: 'The price must be at most {{ compared_value }} euros.')]
     public float $price;
 
     #[Groups(['shop_product:write'])]

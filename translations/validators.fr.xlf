@@ -78,6 +78,10 @@
         <source>The phone must be at most {{ limit }} characters long.</source>
         <target>Le téléphone doit contenir au plus {{ limit }} caractères.</target>
       </trans-unit>
+      <trans-unit id="shop.7eb2a1f" resname="The price must be at most {{ compared_value }} euros.">
+        <source>The price must be at most {{ compared_value }} euros.</source>
+        <target>Le prix ne peut pas dépasser {{ compared_value }} euros.</target>
+      </trans-unit>
       <trans-unit id="shop.be263ac" resname="The status must be 1 (active) or 2 (disabled).">
         <source>The status must be 1 (active) or 2 (disabled).</source>
         <target>Le statut doit être 1 (actif) ou 2 (désactivé).</target>

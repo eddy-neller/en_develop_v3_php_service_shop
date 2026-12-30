@@ -75,7 +75,7 @@ Les DTO `ProductPostInput` et `ProductPatchInput` utilisent le groupe `shop_prod
 | `title` | obligatoire | optionnel | 2 a 100 caracteres |
 | `subtitle` | obligatoire | optionnel | 2 a 150 caracteres |
 | `description` | obligatoire | optionnel | 2 a 1 000 caracteres |
-| `price` | obligatoire | optionnel | nombre positif ou nul |
+| `price` | obligatoire | optionnel | en euros, de 0 a 1 000 000 (`Product::MAX_PRICE_IN_EUROS`), arrondi au centime |
 | `category` | obligatoire | optionnel | IRI d'une `CategoryResource` ; seul son `id` est transmis a la commande |
 
 Le `PATCH` declare `read: false`. API Platform ne tente donc pas de charger une entite avant le processor : celui-ci utilise l'UUID present dans `$uriVariables` et le DTO deserialise. La semantique est additive : `null` est indistinguable d'un champ omis, de sorte qu'il n'est pas possible de remettre explicitement une valeur a `null` avec cette operation.

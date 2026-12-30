@@ -39,6 +39,7 @@ final class ProductPatchInput
 
     #[Groups(['shop_product:write'])]
     #[Assert\PositiveOrZero]
+    #[Assert\LessThanOrEqual(value: 1_000_000, message: 'The price must be at most {{ compared_value }} euros.')]
     public ?float $price = null;
 
     #[Groups(['shop_product:write'])]

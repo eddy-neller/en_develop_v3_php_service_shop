@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Domain\Catalog\Unit\Model;
 
+use App\Domain\Catalog\Exception\InvalidProductPriceException;
 use App\Domain\Catalog\Model\Product;
 use App\Domain\Catalog\ValueObject\CategoryId;
 use App\Domain\Catalog\ValueObject\ProductDescription;
@@ -62,6 +63,34 @@ final class ProductTest extends TestCase
         $this->assertSame('New title', $product->getTitle()->toString());
         $this->assertSame('New subtitle', $product->getSubtitle()->toString());
         $this->assertSame($now, $product->getUpdatedAt());
+    }
+
+    public function testThePriceIsAtMostAMillionEuros(): void
+    {
+        $product = $this->createProduct();
+        $product->reprice(Money::fromInt(100_000_000), new DateTimeImmutable('2025-01-02 10:00:00'));
+        $this->assertEqualsWithDelta(1_000_000.0, $product->getPrice()->toEuros(), PHP_FLOAT_EPSILON);
+
+        $this->expectException(InvalidProductPriceException::class);
+        $this->expectExceptionMessage('Product price must be at most 1000000 euros.');
+
+        $product->reprice(Money::fromInt(100_000_001), new DateTimeImmutable('2025-01-02 10:00:00'));
+    }
+
+    public function testAProductIsNotCreatedAboveTheMaximumPrice(): void
+    {
+        $this->expectException(InvalidProductPriceException::class);
+
+        Product::create(
+            id: ProductId::fromString(self::PRODUCT_ID),
+            title: ProductTitle::fromString('Product title'),
+            subtitle: ProductSubtitle::fromString('Product subtitle'),
+            description: ProductDescription::fromString('Product description'),
+            price: Money::fromInt(100_000_001),
+            slug: Slug::fromString('product-title'),
+            categoryId: CategoryId::fromString(self::CATEGORY_ID),
+            now: new DateTimeImmutable('2025-01-01 10:00:00'),
+        );
     }
 
     public function testRepriceUpdatesPriceAndUpdatedAt(): void

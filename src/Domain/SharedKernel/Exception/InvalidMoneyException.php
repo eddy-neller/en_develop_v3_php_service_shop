@@ -11,6 +11,11 @@ final class InvalidMoneyException extends DomainException implements InvalidArgu
         return new self('Money amount cannot be negative.');
     }
 
+    public static function amountTooLarge(): self
+    {
+        return new self('Money amount is too large.');
+    }
+
     public static function emptyCurrency(): self
     {
         return new self('Currency cannot be empty.');

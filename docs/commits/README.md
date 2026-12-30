@@ -1,6 +1,6 @@
 # Commits expliqués — service_shop
 
-Un fichier par commit de 2026 : le problème de départ, ce qui change fichier par fichier, ce que les
+Un fichier par commit : le problème de départ, ce qui change fichier par fichier, ce que les
 tests prouvent, et le piège à connaître. À lire dans l'ordre : beaucoup de commits s'appuient sur le précédent.
 
 Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le code et `AGENTS.md` font foi.
@@ -24,13 +24,13 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 03:42 | [Déplacer le catalogue dans le service boutique](2026-08-12-0342-extraction-du-bounded-context-shop-en-service-autonome.md) `af128a8` | 250 fichiers, et une nouvelle base : MongoDB. |
+| 03:42 | [Le catalogue part dans son propre service](2026-08-12-0342-extraction-du-bounded-context-shop-en-service-autonome.md) `af128a8` | Même règles métier, autre base : MongoDB remplace PostgreSQL sans que le domaine le voie. |
 
 ### Jeudi 13 août 2026
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 05:58 | [Publier les faits du catalogue sans en perdre](2026-08-13-0558-publish-catalog-domain-events-through-a-mongodb-outbox.md) `0bb0b94` | Une « boîte d'envoi » dans MongoDB, un worker et un cache. |
+| 05:58 | [Annoncer les changements du catalogue sans en perdre](2026-08-13-0558-publish-catalog-domain-events-through-a-mongodb-outbox.md) `0bb0b94` | L'événement est écrit dans la même transaction que le produit, puis traité par un worker. |
 | 17:59 | [Exiger un test pour chaque classe du métier](2026-08-13-1759-add-domain-cqrs-and-state-test-coverage-guards.md) `fab0110` | Trois garde-fous cités par la documentation n'existaient pas. |
 
 ### Vendredi 14 août 2026
@@ -56,7 +56,7 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 18:53 | [Séparer le web du worker](2026-08-19-1853-separate-scalable-web-and-worker-workloads.md) `b7331e2` | Deux rôles, une seule image, plusieurs copies possibles. |
+| 18:53 | [Une image, deux rôles, plusieurs instances](2026-08-19-1853-separate-scalable-web-and-worker-workloads.md) `b7331e2` | Le web et le worker se multiplient séparément, et l'image de production ne contient plus d'outils de développement. |
 
 ## Septembre 2026
 
@@ -64,7 +64,7 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 12:30 | [Mettre Varnish devant le catalogue](2026-09-02-1230-add-varnish-http-cache-invalidation-for-catalog-events.md) `02e06f2` | Les lectures publiques n'atteignent plus PHP à chaque fois. |
+| 12:30 | [Un cache devant le catalogue, vidé au bon moment](2026-09-02-1230-add-varnish-http-cache-invalidation-for-catalog-events.md) `02e06f2` | Varnish sert les pages publiques sans réveiller PHP, et un changement de produit les périme aussitôt. |
 
 ### Lundi 14 septembre 2026
 
@@ -74,8 +74,8 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | 19:59 | [Suivre les nouveaux raccourcis Git](2026-09-14-1959-replace-psa-and-fa-git-aliases-with-ps-and-f.md) `6c0ff87` | Un seul dépôt distant : GitLab. |
 | 20:44 | [Retirer cron du worker](2026-09-14-2044-remove-cron-from-the-worker-image.md) `c735d92` | Il tournait sans aucune tâche. |
 | 22:00 | [Aligner la route de santé sur celle d'Identity](2026-09-14-2200-align-the-health-route-with-service-identity.md) `f776bab` | Et lui donner enfin un test. |
-| 23:16 | [Répondre 401 à un jeton mal formé](2026-09-14-2316-return-401-instead-of-500-for-malformed-jwt-claims.md) `7d96542` | Il répondait 500. |
-| 23:16 | [Tester la validation du jeton sur une vraie route](2026-09-14-2316-add-jwt-validation-tests-on-a-protected-route.md) `e25dd11` | Six façons d'être refusé. |
+| 23:16 | [Un jeton mal formé répond 401, plus 500](2026-09-14-2316-return-401-instead-of-500-for-malformed-jwt-claims.md) `7d96542` | Un jeton bien signé mais au contenu inattendu est refusé, au lieu de faire planter la demande. |
+| 23:16 | [Vérifier qu'un faux jeton est refusé](2026-09-14-2316-add-jwt-validation-tests-on-a-protected-route.md) `e25dd11` | Une vraie route protégée reçoit des jetons expirés, modifiés ou non signés. |
 | 23:16 | [Supprimer la route « ping »](2026-09-14-2316-remove-the-ping-endpoint.md) `88ffd92` | Elle avait fini de servir. |
 
 ### Mardi 15 septembre 2026
@@ -85,13 +85,13 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | 13:20 | [Refuser l'accès à un client désactivé](2026-09-15-1320-deny-me-operations-to-disabled-customers.md) `9f28340` | Le statut existait, personne ne le lisait. |
 | 15:18 | [Versionner les images des tests](2026-09-15-1518-version-the-images-used-by-api-tests.md) `eaaf496` | Un dépôt fraîchement cloné échouait. |
 | 15:18 | [Vérifier le code sur GitLab](2026-09-15-1518-add-a-gitlab-ci-pipeline.md) `f8d52e4` | Analyse, style et tests, en parallèle. |
-| 17:07 | [Tester chaque cas d'envoi d'image](2026-09-15-1707-test-every-product-image-upload-case.md) `a1b1d07` | Et corriger deux défauts trouvés en chemin. |
+| 17:07 | [Tester toutes les images qu'on peut envoyer](2026-09-15-1707-test-every-product-image-upload-case.md) `a1b1d07` | Les tests révèlent que la limite de 10 Mo n'était jamais atteinte : PHP coupait à 2. |
 
 ### Mercredi 16 septembre 2026
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 12:59 | [Ajouter un RabbitMQ interne à la boutique](2026-09-16-1259-add-an-internal-rabbitmq-broker-to-service-shop.md) `12fb6b8` | Prêt à servir, encore vide. |
+| 12:59 | [Un RabbitMQ pour le travail différé du service](2026-09-16-1259-add-an-internal-rabbitmq-broker-to-service-shop.md) `12fb6b8` | Le service reçoit sa propre file de messages, encore vide, et sa configuration est expliquée ligne par ligne. |
 | 12:59 | [Accueillir le client Stripe](2026-09-16-1259-move-the-stripe-client-to-service-shop.md) `28f44b3` | Le paiement regarde la boutique. |
 
 ### Jeudi 24 septembre 2026
@@ -105,7 +105,7 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 17:34 | [Se souvenir des messages déjà traités](2026-09-28-1734-add-an-inbox-for-already-processed-events.md) `a85bb27` | L'« inbox », pendant de la boîte d'envoi. |
+| 17:34 | [Se souvenir de ce qui a déjà été traité](2026-09-28-1734-add-an-inbox-for-already-processed-events.md) `a85bb27` | Une collection retient chaque événement traité, avec une date d'oubli. |
 | 17:59 | [Dire où l'accès à la base a le droit de vivre](2026-09-28-1759-document-where-doctrine-access-may-live.md) `4deb44f` | Documentation seulement. |
 
 ## Octobre 2026
@@ -114,17 +114,17 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 02:33 | [Noter le traitement dans la même transaction que son effet](2026-10-13-0233-make-the-inbox-marking-join-the-callers-transaction.md) `93f3adb` | Les deux réussissent, ou aucun. |
+| 02:33 | [Noter « déjà fait » en même temps que l'effet](2026-10-13-0233-make-the-inbox-marking-join-the-callers-transaction.md) `93f3adb` | Si l'effet est annulé, la note l'est aussi. |
 | 02:34 | [Expliquer l'inbox et la boîte d'envoi](2026-10-13-0234-document-the-inbox-and-the-outbox.md) `22dd9ce` | Deux nouvelles pages. |
 
 ### Mardi 20 octobre 2026
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 00:27 | [Ajouter un marquage qui s'enregistre tout seul](2026-10-20-0027-add-a-flushing-variant-to-the-inbox.md) `38aa3b6` | Pour les messages venus d'un autre service. |
+| 00:27 | [Une seconde façon de noter « déjà fait »](2026-10-20-0027-add-a-flushing-variant-to-the-inbox.md) `38aa3b6` | Quand un autre a déjà enregistré l'effet, la note s'écrit toute seule, juste après. |
 | 00:50 | [Ranger les événements selon leur origine](2026-10-20-0050-split-messenger-events-by-provenance.md) `6465897` | Des fichiers déplacés, aucun effet. |
-| 01:38 | [Traduire les messages d'Identity](2026-10-20-0138-translate-the-identity-user-events-contract.md) `ab80034` | La frontière entre les deux services. |
-| 02:28 | [Réagir aux comptes créés et supprimés](2026-10-20-0228-consume-the-user-events-queue.md) `bf683eb` | La boutique écoute enfin le bus. |
+| 01:38 | [Lire ce que l'autre service annonce](2026-10-20-0138-translate-the-identity-user-events-contract.md) `ab80034` | Un texte JSON est traduit à l'entrée ; au-delà, personne ne sait d'où il vient. |
+| 02:28 | [Un compte créé donne enfin un client](2026-10-20-0228-consume-the-user-events-queue.md) `bf683eb` | Le worker écoute la file et transforme chaque annonce en commande. |
 
 ### Mercredi 21 octobre 2026
 
@@ -150,16 +150,16 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 03:33 | [Faire attendre la boutique quand le bus est coupé](2026-10-23-0333-keep-the-user-events-consumer-alive-while-the-bus-is-down.md) `8e991bc` | Vingt minutes de panne l'arrêtaient pour de bon. |
+| 03:33 | [Un bus éteint fait attendre, il ne tue plus](2026-10-23-0333-keep-the-user-events-consumer-alive-while-the-bus-is-down.md) `8e991bc` | Le worker patiente et reprend seul, au lieu d'être abandonné après vingt minutes. |
 
 ### Samedi 24 octobre 2026
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 07:11 | [Garder les messages illisibles au lieu de les perdre](2026-10-24-0711-keep-undecodable-integration-events-in-the-failure-transport.md) `1771aa2` | Un message cassé disparaissait. |
+| 07:11 | [Un message illisible n'est plus perdu](2026-10-24-0711-keep-undecodable-integration-events-in-the-failure-transport.md) `1771aa2` | Il est gardé en entier dans la file d'échec, et relu une fois le code corrigé. |
 | 07:11 | [Ne pas perdre un message qui échoue deux fois](2026-10-24-0711-keep-a-failed-replay-in-its-failure-transport.md) `6e28411` | Le second échec le supprimait. |
 | 07:46 | [Noter ce qu'il reste à faire pour la purge du cache](2026-10-24-0746-plan-the-cache-purge-tolerance-when-a-dependency-is-down.md) `1b7d471` | Un chantier reporté. |
-| 09:10 | [Débloquer la boutique après une coupure silencieuse](2026-10-24-0910-unblock-the-user-events-consumer-after-a-silent-bus-cut.md) `6a0ca40` | Une connexion coupée sans réponse n'était jamais détectée. |
+| 09:10 | [Repérer un bus qui se tait](2026-10-24-0910-unblock-the-user-events-consumer-after-a-silent-bus-cut.md) `6a0ca40` | Une connexion coupée en silence est détectée en 30 secondes, et la réception repart vraiment. |
 | 09:38 | [Nommer Identity au lieu de l'ancien dossier `api/`](2026-10-24-0938-name-service-identity-instead-of-the-old-api.md) `84e692a` | Trois fichiers de commentaires. |
 | 16:28 | [Expliquer pourquoi le programme redémarre au retour du bus](2026-10-24-1628-explain-why-the-consumer-pid-can-change-in-the-outage-recipe.md) `2925c5e` | La recette de test laissait croire à un défaut. |
 
@@ -201,21 +201,21 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 03:35 | [Limiter une page à cent éléments](2026-12-11-0335-cap-itemsperpage-at-100-to-bound-cache-tags.md) `ccff75a` | Sans limite, la réponse ne passait plus. |
-| 03:35 | [Laisser passer une page de cent éléments](2026-12-11-0335-size-nginx-and-varnish-for-cache-tags.md) `d0bfbf9` | Cinquante produits suffisaient à répondre 502. |
+| 03:35 | [Cent éléments par page, pas plus](2026-12-11-0335-cap-itemsperpage-at-100-to-bound-cache-tags.md) `ccff75a` | Le plafond n'est pas là pour l'affichage : il empêche une réponse trop grosse pour traverser les serveurs. |
+| 03:35 | [Des serveurs réglés pour de gros en-têtes](2026-12-11-0335-size-nginx-and-varnish-for-cache-tags.md) `d0bfbf9` | Une page de 50 produits répondait 502 ; nginx et Varnish acceptent maintenant cent éléments avec de la marge. |
 | 05:08 | [Répondre 400 à un corps mal formé](2026-12-11-0508-map-serializer-errors-to-400-instead-of-500.md) `8a624cd` | L'API répondait 500. |
 | 05:33 | [Cacher les bases au reste du réseau](2026-12-11-0533-publish-dev-storage-ports-on-loopback-only.md) `6acb63f` | Leurs ports étaient ouverts à tous. |
-| 05:58 | [Laisser le worker finir son message](2026-12-11-0558-let-workers-finish-their-message-when-stopped.md) `e67a4b6` | Un déploiement le coupait en plein travail. |
-| 06:32 | [Attendre la base au lieu de mourir](2026-12-11-0632-wait-for-the-outbox-database-instead-of-dying.md) `ac7eb37` | Quatre minutes de panne arrêtaient la boîte d'envoi. |
+| 05:58 | [Laisser le worker finir son message](2026-12-11-0558-let-workers-finish-their-message-when-stopped.md) `e67a4b6` | Un arrêt normal ne coupe plus un travail en cours, et un arrêt brutal se rattrape en cinq minutes au lieu d'une heure. |
+| 06:32 | [Une base éteinte fait attendre l'outbox](2026-12-11-0632-wait-for-the-outbox-database-instead-of-dying.md) `ac7eb37` | Même remède que pour le bus : le worker patiente et reprend seul. |
 | 06:33 | [Prévoir la même chose pour RabbitMQ](2026-12-11-0633-plan-waiting-for-rabbitmq-in-the-async-consumer.md) `3f00265` | Noté, pas encore fait. |
 | 07:09 | [Noter la mesure de la panne de RabbitMQ](2026-12-11-0709-record-the-measured-async-consumer-outage.md) `20eecfe` | La supposition est confirmée. |
-| 07:53 | [Attendre RabbitMQ au lieu de mourir](2026-12-11-0753-keep-the-async-consumer-alive-through-a-broker-outage.md) `2d500a4` | Le chantier noté deux commits plus tôt. |
+| 07:53 | [RabbitMQ éteint n'arrête plus le worker](2026-12-11-0753-keep-the-async-consumer-alive-through-a-broker-outage.md) `2d500a4` | La troisième et dernière dépendance reçoit le même remède. |
 
 ### Lundi 14 décembre 2026
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 09:10 | [Ranger les images de produits dans un stockage S3](2026-12-14-0910-store-product-images-in-a-per-service-s3-bucket.md) `97d00d9` | Sur le disque, nginx ne les voyait pas. |
+| 09:10 | [Les images de produits quittent le disque](2026-12-14-0910-store-product-images-in-a-per-service-s3-bucket.md) `97d00d9` | Elles vont dans un stockage partagé, que toutes les instances voient. |
 | 09:10 | [Versionner les images de démonstration](2026-12-14-0910-version-assets-and-drop-the-disk-upload-leftovers-skip-ci.md) `7f67f69` | Un dépôt cloné avait un catalogue sans images. |
 | 13:26 | [Renommer l'adresse publique des images](2026-12-14-1326-rename-the-image-public-url-parameter-to-public-url.md) `344f862` | `upload_url` devient `public_url`. |
 | 13:27 | [Réparer les arguments de `make`](2026-12-14-1327-stop-declaring-make-variables-as-phony-targets-skip-ci.md) `bcc3299` | `make console c="debug:router"` échouait. |
@@ -247,15 +247,15 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | 16:38 | [Répondre 200 au remplacement d'une image](2026-12-16-1638-answer-200-not-201-when-an-image-upload-replaces-it.md) `6333b14` | 201 annonçait une création. |
 | 17:06 | [Tester un envoi interrompu](2026-12-16-1706-test-that-a-failed-product-image-upload-is-refused-even-with.md) `6f452ed` | Un fichier incomplet peut avoir une taille. |
 | 17:10 | [Vérifier que l'ancienne image est supprimée](2026-12-16-1710-test-that-a-product-image-upload-removes-the-previous-one.md) `decd0ed` | Personne ne l'aurait remarqué. |
-| 17:23 | [Accorder les limites d'envoi](2026-12-16-1723-size-the-upload-limits-on-the-largest-upload-and-answer-413.md) `d7ff249` | Trois réglages, trois valeurs différentes. |
+| 17:23 | [Des limites d'envoi cohérentes, et une erreur lisible](2026-12-16-1723-size-the-upload-limits-on-the-largest-upload-and-answer-413.md) `d7ff249` | Un fichier trop gros reçoit une réponse JSON claire, pas une page HTML de nginx. |
 
 ### Jeudi 17 décembre 2026
 
 | Heure | Commit | Ce qu'il change |
 |---|---|---|
-| 12:01 | [Recevoir un seul message SQS à la fois](2026-12-17-1201-receive-one-sqs-message-at-a-time-on-user-events.md) `8f7e6e2` | Une rafale perdait 12 faits sur 30. |
+| 12:01 | [Un message à la fois, pour ne plus en perdre](2026-12-17-1201-receive-one-sqs-message-at-a-time-on-user-events.md) `8f7e6e2` | Une rafale de messages finissait à la poubelle sans qu'aucun code les ait vus. |
 | 14:00 | [Mesurer la couverture avec PCOV](2026-12-17-1400-measure-coverage-with-pcov-instead-of-xdebug.md) `879f358` | Plus rapide que Xdebug. |
-| 15:02 | [Écrire une seule fois « vérifier, agir, noter »](2026-12-17-1502-add-once-to-the-inbox-and-use-it-in-the-bus-handlers.md) `a3f3ed9` | Inverser deux lignes perdait des messages. |
+| 15:02 | [Vérifier, agir, noter : écrit une seule fois](2026-12-17-1502-add-once-to-the-inbox-and-use-it-in-the-bus-handlers.md) `a3f3ed9` | L'ordre qui évite de perdre un événement ne dépend plus de chaque réaction. |
 | 18:16 | [Montrer d'abord où va chaque message](2026-12-17-1816-move-the-messenger-routing-above-the-transports.md) `f821ee5` | Un déplacement de lignes. |
 | 18:16 | [Dire que le pseudo circule sur le bus](2026-12-17-1816-document-the-username-carried-by-the-user-events.md) `d803139` | La documentation affirmait le contraire. |
 | 18:19 | [Mettre à jour l'état du bus dans la documentation](2026-12-17-1819-say-that-identity-now-publishes-the-user-events.md) `19156f1` | Il fonctionne depuis longtemps. |
@@ -306,10 +306,10 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 |---|---|---|
 | 15:19 | [Comparer les identifiants sans tenir compte des majuscules](2026-12-27-1519-compare-uuids-regardless-of-case.md) `ad53f4e` | Deux écritures, un seul identifiant. |
 | 15:20 | [Compter les caractères d'une adresse, pas les octets](2026-12-27-1520-count-address-lengths-in-characters.md) `dad619e` | Un « é » comptait double. |
-| 15:20 | [Refuser de charger un client ou un panier incohérent](2026-12-27-1520-refuse-to-load-an-inconsistent-customer-or-cart.md) `255df21` | Ce que MongoDB ne garantit pas. |
+| 15:20 | [Refuser de charger des données incohérentes](2026-12-27-1520-refuse-to-load-an-inconsistent-customer-or-cart.md) `255df21` | Un client avec deux adresses par défaut, ou un panier avec deux fois le même produit, est signalé dès la lecture. |
 | 15:20 | [Mettre la règle des boucles dans la catégorie](2026-12-27-1520-move-the-category-cycle-rule-into-the-aggregate.md) `94d8f9b` | Une catégorie ne va pas sous elle-même. |
 | 15:42 | [Donner un nom à chaque règle métier](2026-12-27-1542-name-every-domain-rule-in-an-assert-method.md) `753dfbe` | Des méthodes `assertXxx()`. |
-| 16:20 | [Rendre des copies des adresses et des lignes](2026-12-27-1620-return-copies-of-the-addresses-and-cart-lines.md) `70c7740` | On pouvait les modifier en douce. |
+| 16:20 | [On ne modifie plus une adresse dans le dos du client](2026-12-27-1620-return-copies-of-the-addresses-and-cart-lines.md) `70c7740` | Les adresses et les lignes de panier rendues sont des copies. |
 | 16:20 | [Refuser une devise qui n'a pas trois lettres](2026-12-27-1620-refuse-a-currency-that-is-not-a-three-letter-code.md) `b8db739` | Seule une devise vide était refusée. |
 | 16:48 | [Nommer aussi les règles de `Money`](2026-12-27-1648-name-the-rules-of-value-objects-with-several-fields.md) `a68a3d0` | La même convention que `753dfbe`. |
 | 17:02 | [Expliquer comment resserrer une limite](2026-12-27-1702-document-how-to-tighten-a-value-object-limit.md) `06a74a5` | Documentation seulement. |

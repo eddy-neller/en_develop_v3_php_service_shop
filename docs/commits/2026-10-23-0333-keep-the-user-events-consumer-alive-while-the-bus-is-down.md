@@ -1,24 +1,61 @@
-# Faire attendre la boutique quand le bus est coupé
+# Un bus éteint fait attendre, il ne tue plus
 
 > `8e991bc` · *Keep the user_events consumer alive while the bus is down*
-> vendredi 23 octobre 2026, 03:33 · 7 fichiers, +460 −10 · sur `main`
+> vendredi 23 octobre 2026, 03:33 · 7 fichiers, +460 −10
 
 ## En bref
 
-Quand la file SQS ne répondait pas, le programme qui l'écoute mourait. Supervisor le relançait, puis abandonnait au bout
-de cinquante essais, soit une vingtaine de minutes. Le bus revenu, plus personne n'écoutait, jusqu'à une relance à la main.
+Le worker lit une file distante. Quand elle ne répondait pas, il mourait. Supervisor le relançait, cinquante fois, puis **abandonnait** :
+
+```text
+Avant   panne > 20 min → worker arrêté définitivement, même quand le bus revient
+Après   panne           → attend 1 s, 2 s, 4 s… 30 s au plus → reprend seul
+```
+
+Une panne temporaire devenait un arrêt permanent, et il fallait le remarquer pour relancer à la main.
 
 ## Fichier par fichier
 
-- **`BusOutageTolerantTransport.php`** *(nouveau)* : enveloppe le transport. Bus injoignable : il note un avertissement,
-  attend de 1 à 30 secondes, et rend « aucun message ». Toute autre erreur arrête encore le programme : elle ne se
-  réglera pas toute seule.
-- **`messenger-worker.conf`** : les commentaires de Supervisor suivent.
+### `BusOutageTolerantTransport.php` *(nouveau)*
 
-## À retenir
+Il s'enroule autour du transport existant. En cas de panne, il attend puis répond « aucun message ». Pour le worker, tout va bien.
 
-SQS livre ses messages par un générateur : rien n'est demandé tant qu'on ne le parcourt pas. Un `try` autour du seul
-appel à `get()` n'attraperait donc rien. Il faut parcourir les messages **dans** le `try`.
+**Il ne pardonne que les pannes.** Réseau coupé, erreur du serveur, trop de demandes : on attend. File inexistante, droits refusés :
+l'erreur remonte et le worker meurt. Attendre ne réglerait rien, et le silence cacherait une mauvaise configuration.
+
+**Le piège du générateur** :
+
+```php
+$envelopes = iterator_to_array($this->inner->get(), false);
+```
+
+Appeler `get()` n'interroge rien ; la demande part quand on **parcourt** le résultat. Un `try` autour du seul appel n'aurait rien
+attrapé, et le worker serait mort comme avant. Il faut donc parcourir ici, dans le `try`.
+
+**Le piège des capacités.** Messenger regarde quelles interfaces le transport implémente : compter les messages, le fermer… Un
+emballage qui en oublierait une la ferait disparaître sans erreur. Les six sont reprises.
+
+### `messenger-worker.conf`
+
+Les cinquante essais restent, mais pour les vraies erreurs de démarrage.
+
+## Les tests
+
+| Test | Ce qu'il prouve |
+|---|---|
+| quatre formes de panne | on attend |
+| erreur **pendant le parcours** | le piège du générateur est évité |
+| attentes `1, 2, 4, 8, 16, 30, 30` | elles doublent, avec un plafond |
+| retour du bus | les attentes repartent à 1 s |
+| autre erreur | elle remonte, sans attendre : c'est le témoin |
+
+## Mesuré
+
+Bus éteint plus de cinq minutes : le même processus a survécu, et un client a été créé 4 secondes après une annonce.
+
+## Ce qui restait à découvrir
+
+Une coupure **sans réponse** ne levait aucune erreur. C'est l'objet de `6a0ca40`, le lendemain.
 
 ---
 

@@ -7,13 +7,11 @@ namespace App\Infrastructure\Persistence\Mongo\Catalog;
 use App\Application\Catalog\Port\ProductRepositoryInterface;
 use App\Domain\Catalog\Model\Category as DomainCategory;
 use App\Domain\Catalog\Model\Product as DomainProduct;
-use App\Domain\Catalog\ValueObject\CategoryId;
 use App\Domain\Catalog\ValueObject\ProductId;
 use App\Domain\Catalog\ValueObject\ProductTitle;
 use App\Infrastructure\Adapter\Uuid\UuidGeneratorInterface;
 use Doctrine\ODM\MongoDB\DocumentManager;
 use Doctrine\ODM\MongoDB\Query\Builder;
-use Exception;
 use MongoDB\BSON\Regex;
 
 final readonly class MongoProductRepository implements ProductRepositoryInterface
@@ -238,7 +236,7 @@ final readonly class MongoProductRepository implements ProductRepositoryInterfac
             );
         }
 
-        $categoryId = $this->normalizeCategoryFilter($filters['category'] ?? null);
+        $categoryId = CategoryIdFilter::fromRaw($filters['category'] ?? null);
         if (null !== $categoryId) {
             $builder->field('categoryId')->equals($categoryId);
         }
@@ -273,32 +271,5 @@ final readonly class MongoProductRepository implements ProductRepositoryInterfac
         }
 
         $builder->sort('id', 'asc');
-    }
-
-    private function normalizeCategoryFilter(mixed $value): ?string
-    {
-        if (!is_string($value)) {
-            return null;
-        }
-
-        $candidate = trim($value);
-        if ('' === $candidate) {
-            return null;
-        }
-
-        // Le client peut envoyer une IRI (`/shop/categories/<uuid>`) plutot qu'un UUID nu.
-        $path = parse_url($candidate, PHP_URL_PATH);
-        if (is_string($path) && '' !== $path) {
-            $segments = array_values(array_filter(explode('/', trim($path, '/'))));
-            if ([] !== $segments) {
-                $candidate = end($segments);
-            }
-        }
-
-        try {
-            return CategoryId::fromString($candidate)->toString();
-        } catch (Exception) {
-            return null;
-        }
     }
 }

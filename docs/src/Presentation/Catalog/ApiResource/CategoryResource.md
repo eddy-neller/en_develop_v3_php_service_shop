@@ -57,7 +57,7 @@ Le provider recupere les filtres bruts dans `$context['filters']`, normalise les
 | --- | --- |
 | `q` | recherche dans le titre et la description, sans casse ni accents obligatoires |
 | `level` | filtre sur le niveau calcule de la categorie |
-| `parent` | filtre par identifiant UUID du parent |
+| `parent` | filtre par UUID ou IRI du parent |
 | `root` | `true` pour ne retourner que les categories sans parent |
 | `page`, `itemsPerPage` | pagination client |
 | `order[title]`, `order[level]`, `order[nbProduct]`, `order[createdAt]` | tri `asc` ou `desc` |

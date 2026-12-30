@@ -11,7 +11,6 @@ use App\Domain\Catalog\ValueObject\CategoryTitle;
 use App\Infrastructure\Adapter\Uuid\UuidGeneratorInterface;
 use Doctrine\ODM\MongoDB\DocumentManager;
 use Doctrine\ODM\MongoDB\Query\Builder;
-use Ramsey\Uuid\Uuid;
 
 final readonly class MongoCategoryRepository implements CategoryRepositoryInterface
 {
@@ -248,8 +247,8 @@ final readonly class MongoCategoryRepository implements CategoryRepositoryInterf
             $builder->field('level')->equals((int) $levelValue);
         }
 
-        $parent = $filters['parent'] ?? null;
-        if (is_string($parent) && Uuid::isValid($parent)) {
+        $parent = CategoryIdFilter::fromRaw($filters['parent'] ?? null);
+        if (null !== $parent) {
             $builder->field('parent')->references($this->documentManager->getReference(CategoryDocument::class, $parent));
         }
 

@@ -113,7 +113,11 @@ final class CategoryTest extends BaseTest
 
     public function testTheChildrenOfACategoryAreListed(): void
     {
-        self::assertSame([['Étuis', 'Zèbre'], '2', '1'], $this->titles(['parent' => $this->ids['Vêtements']]));
+        $expected = [['Étuis', 'Zèbre'], '2', '1'];
+
+        self::assertSame($expected, $this->titles(['parent' => $this->ids['Vêtements']]));
+        self::assertSame($expected, $this->titles(['parent' => strtoupper($this->ids['Vêtements'])]));
+        self::assertSame($expected, $this->titles(['parent' => $this->path('Vêtements')]));
         self::assertSame([[], '0', '0'], $this->titles(['parent' => $this->ids['Bazar']]));
         self::assertSame([[], '0', '0'], $this->titles(['parent' => basename(self::UNKNOWN)]));
     }

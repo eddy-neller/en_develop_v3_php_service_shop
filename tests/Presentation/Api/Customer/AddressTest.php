@@ -271,6 +271,11 @@ final class AddressTest extends BaseTest
     {
         foreach (array_keys(array_diff_key(self::FIELDS, ['company' => true])) as $field) {
             yield ucfirst($field) . ' null' => [[$field => null], Response::HTTP_BAD_REQUEST, self::MISFORMATTED];
+
+            // Un seul message : un champ vide n'est pas aussi « trop court ».
+            foreach (['empty' => '', 'made of spaces' => '   '] as $case => $value) {
+                yield ucfirst($field) . ' ' . $case => [[$field => $value], Response::HTTP_UNPROCESSABLE_ENTITY, $field . ': This value should not be blank.'];
+            }
         }
 
         yield 'Company made of spaces' => [['company' => '   '], Response::HTTP_UNPROCESSABLE_ENTITY, 'company: The company must be at least 2 characters long.'];

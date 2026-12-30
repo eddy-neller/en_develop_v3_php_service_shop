@@ -39,6 +39,6 @@ final readonly class ActivateCustomerCommandHandler implements CommandHandlerInt
             return $customer;
         });
 
-        return CustomerItem::fromCustomer($customer);
+        return CustomerItem::withAddresses($customer);
     }
 }

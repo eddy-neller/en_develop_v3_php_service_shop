@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Customer\ReadModel;
 
+use App\Domain\Customer\Model\Address;
 use App\Domain\Customer\Model\Customer;
 use DateTimeImmutable;
 
@@ -37,5 +38,20 @@ final readonly class CustomerItem
             updatedAt: $customer->getUpdatedAt(),
             addresses: $addresses,
         );
+    }
+
+    /**
+     * Le client et ses adresses, la plus recente d'abord : ce que montrent sa fiche, et la reponse a tout
+     * ce qui le modifie. Elles arrivent avec lui, dans le meme document.
+     */
+    public static function withAddresses(Customer $customer): self
+    {
+        $addresses = $customer->getAddresses();
+        usort(
+            $addresses,
+            static fn (Address $leftAddress, Address $rightAddress): int => $rightAddress->getCreatedAt() <=> $leftAddress->getCreatedAt(),
+        );
+
+        return self::fromCustomer($customer, array_map(AddressItem::fromAddress(...), $addresses));
     }
 }

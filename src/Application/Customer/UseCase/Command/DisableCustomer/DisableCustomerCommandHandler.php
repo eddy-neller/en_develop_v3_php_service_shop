@@ -44,6 +44,6 @@ final readonly class DisableCustomerCommandHandler implements CommandHandlerInte
             return $customer;
         });
 
-        return CustomerItem::fromCustomer($customer);
+        return CustomerItem::withAddresses($customer);
     }
 }

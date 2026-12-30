@@ -277,6 +277,8 @@ final class CustomerTest extends BaseTest
             [$code, $customer] = $this->patchStatus($this->path('user_member'), $status);
 
             self::assertSame([Response::HTTP_OK, $status, false], [$code, $customer['status'] ?? null, $customer['accountDeleted'] ?? null]);
+            self::assertSame([1, CustomerTestDataSeeder::SEED_ADDRESS_LABEL], [$customer['nbAddress'], $customer['addresses'][0]['name'] ?? null]);
+            self::assertSame($customer, $this->send(Request::METHOD_GET, $this->path('user_member'), null, 'user_admin')[1]);
             // Rien d'autre ne bouge : ni son compte, ni ses adresses.
             self::assertSame(['status', 'updatedAt', 'version'], array_keys(array_filter(
                 $this->stored('user_member'),
@@ -295,7 +297,7 @@ final class CustomerTest extends BaseTest
 
         [$code, $customer] = $this->patchStatus($this->path('user_member'), $status);
 
-        self::assertSame([Response::HTTP_OK, $status], [$code, $customer['status'] ?? null]);
+        self::assertSame([Response::HTTP_OK, $status, 1], [$code, $customer['status'] ?? null, $customer['nbAddress'] ?? null]);
         self::assertSame($before['updatedAt'], $this->stored('user_member')['updatedAt']);
     }
 

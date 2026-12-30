@@ -42,6 +42,6 @@ final readonly class CustomerPatchProcessor implements ProcessorInterface
             default => throw new LogicException(PresentationErrorCode::INVALID_INPUT->value),
         });
 
-        return $this->customerResourcePresenter->toSummaryResource($output);
+        return $this->customerResourcePresenter->toResource($output);
     }
 }

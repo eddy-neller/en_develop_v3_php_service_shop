@@ -91,6 +91,12 @@ qui borne la péremption, ou une autre issue si la mesure le justifie. En produc
 porte d'entrée du shop : « Varnish arrêté, application joignable » n'y existe pas, mais un `BAN` qui
 expire ou échoue, si. Même sujet côté `service_identity`, pour Redis seul.
 
+**Donner aussi une durée limite au `BAN`** (constaté le 2026-12-31 dans la configuration, pas mesuré).
+`http_cache.invalidation` ne déclare aucun `request_options` : si Varnish accepte la connexion sans
+répondre, seul le `default_socket_timeout` de PHP (300 s) arrête l'attente, et la requête d'écriture
+attend avec lui. C'est le préalable au circuit breaker prévu pour cette purge : `ARCHITECTURE.md` de
+`back_php`, « Vers des circuit breakers ».
+
 ## Quels tags, et pourquoi les deux
 
 `DomainEventCacheTags` purge **`categories-collection` et `products-collection`** pour tout fait du

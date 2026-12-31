@@ -38,4 +38,4 @@ Les réponses de l'API sont les mêmes. Le front n'a rien à adapter.
 
 ---
 
-[← précédent](2026-12-30-2110-leave-the-cart-untouched-when-the-quantity-is-the-same.md) · [index](README.md)
+[← précédent](2026-12-30-2110-leave-the-cart-untouched-when-the-quantity-is-the-same.md) · [index](README.md) · [suivant →](2026-12-31-1804-plan-circuit-breakers-for-the-calls-that-can-hang.md)

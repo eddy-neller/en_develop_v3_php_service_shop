@@ -10,7 +10,7 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | [Août 2026](#août-2026) | 9 |
 | [Septembre 2026](#septembre-2026) | 18 |
 | [Octobre 2026](#octobre-2026) | 35 |
-| [Décembre 2026](#décembre-2026) | 104 |
+| [Décembre 2026](#décembre-2026) | 105 |
 
 ## Août 2026
 
@@ -365,3 +365,9 @@ Chaque page décrit le code **au moment du commit**. Pour l'état actuel, le cod
 | 21:07 | [Effacer les adresses et le panier d'un compte supprimé](2026-12-30-2107-erase-the-addresses-and-the-cart-of-a-deleted-account.md) `b96a4bf` | Le nom, la rue et le téléphone restaient dans le shop pour toujours. |
 | 21:10 | [Ne pas toucher au panier quand la quantité est la même](2026-12-30-2110-leave-the-cart-untouched-when-the-quantity-is-the-same.md) `38d895e` | Passer de 3 à 3 comptait comme un changement. |
 | 21:12 | [Décrire les routes du panier par ce qu'elles font](2026-12-30-2112-describe-the-cart-routes-by-what-they-do-in-the-api.md) `c61228f` | La documentation disait « Creates a ShopCart resource » pour l'ajout d'un produit. |
+
+### Jeudi 31 décembre 2026
+
+| Heure | Commit | Ce qu'il change |
+|---|---|---|
+| 18:04 | [Prévoir une durée limite pour la purge Varnish](2026-12-31-1804-plan-circuit-breakers-for-the-calls-that-can-hang.md) | Si Varnish ne répond plus, l'écriture attendrait jusqu'à 300 s. |
